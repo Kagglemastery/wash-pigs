@@ -119,7 +119,7 @@ WORLD = unreal.MaterialExpressionWorldPosition
 NORMAL = unreal.MaterialExpressionVertexNormalWS
 VCOLOR = unreal.MaterialExpressionVertexColor
 TIME = unreal.MaterialExpressionTime
-LO, HI = "float3(-19.906, -55.978, 0)", "float3(19.906, 83.461, 71.409)"
+LO, HI = "float3(-20.099, -55.978, 0)", "float3(20.099, 83.461, 71.409)"
 
 # ---------------------------------------------------------------- pig
 PIG = f"""
@@ -133,18 +133,19 @@ float2 q = WRAP(p);
 float region = Texture2DSample(Noise, NoiseSampler, q * 0.0045 + Seed * float2(0.137, 0.291)).r;
 float spots = Texture2DSample(Noise, NoiseSampler, q * 0.021 + Seed * float2(0.71, 0.13)).g;
 // Specks a few millimeters to a centimeter wide, drawn out along the hair. Uniform from 0 to 1, so a share of them can be covered.
-float hair = Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.030, q.y * 0.075) + Seed * 0.05).b;
+float3 comb = Texture2DSample(Coat, CoatSampler, q / 30 + Seed * 0.05).rgb;
+float hair = comb.r;
 float dots = Texture2DSample(Noise, NoiseSampler, q * 0.052 + Seed * 0.31).b;
-float grain = saturate((hair * 0.45 + dots * 0.55 - 0.5) * 1.45 + 0.5);
+float grain = comb.b;
 // The coat before washing. Where it is worn thin, skin shows between the specks. Legs and belly keep more, the face less.
 float high = saturate(p.z / 60);
 float worn = StartWash + (region - 0.5) * Patchiness * 2.9 + (spots - 0.5) * Patchiness * 0.5 + (high - 0.55) * 0.5 * Patchiness + 0.07;
-float coat = STEP(grain - worn, -0.10, 0.16);
+float coat = STEP(grain - worn, -0.05, 0.08);
 // Around the coat the skin stays stained: a tan film that thins out over a hand's width.
 float tan_ = STEP(worn, 1.25, 0.25) * lerp(0.55, 1.1, grain);
 // Water takes the loose mud at once and the specks caught at the roots of the hair last.
 float need = 0.35 + 2.3 * grain * grain;
-float gone = STEP(w.r, need * 0.7, need * 1.3);
+float gone = STEP(w.r, need * 0.85, need * 1.15);
 float cover = coat * (1 - gone);
 float left = saturate(1 - worn) * (1 - gone);
 float layer = cover;
@@ -154,7 +155,7 @@ float wet = saturate(Wet + w.g * 0.5);
 float3 film = lerp(MudDark.rgb, MudTone.rgb, saturate(0.45 + 0.50 * (spots - 0.5) + 0.7 * (region - 0.5)));
 film *= lerp(1.0, 0.80, saturate(w.g)) * lerp(0.86, 1.12, m.g);
 float hairs = STEP(hair, 0.2, 0.8);
-float3 mud = film * lerp(0.42, 1.18, hairs);
+float3 mud = film * lerp(0.30, 1.18, STEP(hair, 0.06, 0.42)) * lerp(0.78, 1.12, comb.g);
 // Pigs differ: some are pinker, some yellower.
 float3 skin = bc * lerp(float3(1.0, 1.0, 1.0), Tint > 0 ? float3(1.03, 1.02, 0.86) : float3(1.0, 0.94, 1.02), abs(Tint)) * SkinTone.rgb;
 // Clean pigs still carry brown on the legs and belly, old scratches and yellowish patches.
@@ -394,14 +395,14 @@ def main():
     noise, ripple = tex("T_Noise"), tex("T_Ripple_N")
     std = {"Rough": ("ROUGHNESS", 1), "Normal": ("NORMAL", 3)}
     build("M_Pig", PIG, dict(UV=UV0, Hair=UV1, BC=tex("T_Pig_BC"), Mud=tex("T_Pig_Mud"), ORM=tex("T_Pig_ORM"), N=tex("T_Pig_N"), Pos=tex("T_Pig_Pos"), Wash=("texparam", "T_Black"),
-                             Noise=noise, StartWash=0.0, Patchiness=0.3, Seed=0.0, Tint=0.0, Wet=0.80, NormalStrength=3.0, SkinScatter=0.65,
+                             Coat=tex("T_Coat"), Noise=noise, StartWash=0.0, Patchiness=0.3, Seed=0.0, Tint=0.0, Wet=0.80, NormalStrength=3.0, SkinScatter=0.65,
                              MudTone=(0.150, 0.088, 0.040, 1.0), MudDark=(0.080, 0.045, 0.020, 1.0), SkinTone=(0.50, 0.69, 0.76, 1.0)),
           {**std, "Scatter": ("OPACITY", 1), "Spec": ("SPECULAR", 1), "AO": ("AMBIENT_OCCLUSION", 1)},
           profile=profile() if FILTER in "M_Pig" else None, shift=(PIG_SHIFT, dict(UV=UV0, Pos=tex("T_Pig_Pos"), VN=NORMAL, Time=TIME, Flesh=(0.0, 0.0, 0.0, 0.0), DentAt=(0.0, 0.0, -1000.0, 0.0))), shading_model=S.MSM_SUBSURFACE_PROFILE, used_with_skeletal_mesh=True)
     add = dict(shading_model=S.MSM_UNLIT, blend_mode=B.BLEND_ADDITIVE)
     strokes = {k: v for i in range(16) for k, v in ((f"A{i}", (0.0, 0.0, -10000.0, 1.0)), (f"S{i}", (0.0, 0.0, 0.0, 0.0)))}
     # Drawn ten times a second: skin dries in a few seconds and brown water drains away.
-    build("M_WashFade", "return float3(1, 0.96, Drain);", dict(Drain=0.965), {}, "EMISSIVE_COLOR", shading_model=S.MSM_UNLIT, blend_mode=B.BLEND_MODULATE)
+    build("M_WashFade", "return float3(1, 0.96, Drain);", dict(Drain=0.945), {}, "EMISSIVE_COLOR", shading_model=S.MSM_UNLIT, blend_mode=B.BLEND_MODULATE)
     build("M_PigBrush", PIG_BRUSH, dict(UV=UV0, Pos=tex("T_Pig_Pos"), Noise=noise, **strokes), {}, "EMISSIVE_COLOR", **add)
     build("M_FloorBrush", FLOOR_BRUSH, dict(UV=UV0, Noise=noise, **strokes), {}, "EMISSIVE_COLOR", **add)
     build("M_Floor", FLOOR, dict(UV=UV0, UVU=UV1, World=WORLD, VN=NORMAL, Time=TIME, Bank=[unreal.MaterialExpressionVertexColor, {"pin": "R"}],

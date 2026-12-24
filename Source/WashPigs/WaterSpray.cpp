@@ -155,7 +155,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Life = Random.FRandRange(0.8f, 2.6f);
 		P.Size = Random.FRandRange(6.f, 16.f);
 		P.Growth = Random.FRandRange(16.f, 60.f);
-		P.Opacity = 0.008f + 0.045f * FMath::Square(Random.FRand());
+		P.Opacity = 0.012f + 0.065f * FMath::Square(Random.FRand());
 		P.Drag = 2.4f;
 		P.Spin = Random.FRandRange(0.f, 6.28f);
 		P.Dirt = Dirt * 0.15f;
@@ -173,7 +173,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 			// A few large, faint puffs make the haze that hangs over the pigs.
 			P.Size = Random.FRandRange(18.f, 34.f);
 			P.Growth = Random.FRandRange(25.f, 50.f);
-			P.Opacity = 0.022f;
+			P.Opacity = 0.034f;
 			P.Life *= 1.5f;
 		}
 		Add(P);
@@ -344,7 +344,7 @@ void UWaterSpray::Draw(const FVector& Eye)
 		{
 			Along = Seen > 1.f ? Along / Seen : FVector::CrossProduct(ToEye, FVector::RightVector).GetSafeNormal();
 			Side = FVector::CrossProduct(ToEye, Along);
-			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : 0.4f);
+			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : 0.27f);
 			Alpha *= FMath::Clamp((P.Life - P.Age) / (P.Life * 0.4f), 0.f, 1.f);
 			if (P.Kind == Jet)
 			{

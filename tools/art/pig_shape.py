@@ -122,11 +122,13 @@ def reshape(ob):
     w = ear_weight(p, e)
     q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1) - EAR_BASE
     # Broad leaves rather than long strips: a little shorter and much wider than the source.
-    tip = q[w > 0.9].mean(0)
+    tip = q[np.argmax(np.linalg.norm(q, axis=1) * (w > 0.9))].copy()
     tip /= np.linalg.norm(tip)
     along = np.outer(q @ tip, tip)
-    q = along * (1 + 0.06 * w)[:, None] + (q - along) * (1 + 0.60 * np.sin(np.pi * np.clip(w, 0, 1)) - 0.55 * smooth(w, 0.72, 1.0))[:, None]
-    for axis, amount in ((0, 74.0), (1, 46.0)):
+    far = np.clip((q @ tip) / (q[w > 0.5] @ tip).max(), 0, 1)
+    wide = (1 + 0.65 * np.sin(np.pi * far)) * np.sqrt(1 - (0.96 * smooth(far, 0.35, 1.0)) ** 2)  # a rounded end
+    q = along * (1 + 0.12 * w)[:, None] + (q - along) * (1 + (wide - 1) * smooth(w, 0.05, 0.3))[:, None]
+    for axis, amount in ((0, 88.0), (1, 30.0)):
         a = np.radians(amount) * w
         i, j = ((1, 2), (2, 0))[axis]
         u, v = q[:, i].copy(), q[:, j].copy()
@@ -135,6 +137,7 @@ def reshape(ob):
     q[:, 0] *= side
     p = np.where(w[:, None] > 0, q, p)
     p = relax(p, e, 0.5 * smooth(w, 0.0, 0.05) * smooth(0.75 - w, 0, 0.3), 6)
+    p = relax(p, e, 0.6 * smooth(w, 0.55, 0.85), 10)  # round off the tips
     ob.data.vertices.foreach_set("co", p.astype("f4").ravel())
     ob.data.update()
     return w

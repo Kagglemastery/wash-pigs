@@ -102,6 +102,18 @@ def pig_positions(size=1024):
     save("T_Pig_Pos.png", out[::-1], 16)
 
 
+def coat(n=1024):
+    """Wet, matted bristles on 30 cm of skin, lying along x. R: height, G: clumps, B: rank of each spot, evenly spread."""
+    lean = 14 * spectrum(n, 2.0, 1, 12)  # the lie of the hair wanders
+    y, x = np.mgrid[0:n, 0:n]
+    out = np.zeros((n, n))
+    for stretch, lo, hi, w in (((9.0, 1.0), 60, 330, 0.62), ((5.0, 1.0), 14, 80, 0.38)):
+        a = spectrum(n, 0.9, lo, hi, stretch)
+        out += w * a[(y + lean).astype(int) % n, x]
+    clump = spectrum(n, 1.4, 5, 40, (2.6, 1.0))
+    save("T_Coat.png", np.stack([rank(out), rank(clump), rank(out + 0.55 * clump)], -1))
+
+
 def ripples(n=1024):
     # A narrow band of wavelengths: smooth wavelets that give crisp, separate glints. Fine noise here turns the glare to frost.
     h = spectrum(n, 0.8, 14, 58, (1.0, 0.8))
@@ -183,4 +195,5 @@ save("T_Black.png", np.zeros((8, 8, 3)))  # stands in for the wash map until the
 pig_positions()
 save("T_Noise.png", np.stack([rank(spectrum(1024, p, lo)) for p, lo in ((1.9, 1), (1.6, 4), (1.2, 16))], -1), 8)
 ripples()
+coat()
 spray()
