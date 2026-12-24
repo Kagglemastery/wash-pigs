@@ -141,7 +141,7 @@ def outside():
 
     for k in "abcd":
         scatter(f"SM_shrub_02_{k}", "M_shrub_02", 110, 190, 1000, 0.5, 1.2, 8)
-        scatter(f"SM_shrub_02_{k}", "M_shrub_02", 60, 700, 2200, 1.4, 2.8, 12, True)
+        scatter(f"SM_shrub_02_{k}", "M_shrub_02", 60, 700, 2200, 2.2, 4.4, 12, True)
         scatter(f"SM_fern_02_{k}", "M_fern_02", 60, 60, 1200, 0.9, 1.7, 2)
     scatter("SM_GrassPatch", "M_grass_bermuda_01", 1100, 10, 1700, 1.0, 1.9)
 
@@ -157,7 +157,9 @@ def light():
     s.set_editor_property("lower_hemisphere_is_black", False)
     s.set_editor_property("light_color", unreal.Color(r=250, g=250, b=252, a=255))  # phone white balance
     fog = spawn(unreal.ExponentialHeightFog, (300, -450, 0), label="Haze", folder="Light").component
-    fog.set_editor_property("fog_density", 0.012)
+    # Sunlit haze outside, and the veil a phone lens lays over a bright background. It starts beyond the pen.
+    for k, v in dict(fog_density=0.05, fog_height_falloff=0.02, start_distance=1150.0, fog_max_opacity=0.14, fog_inscattering_luminance=unreal.LinearColor(260, 262, 235, 1)).items():
+        fog.set_editor_property(k, v)
     fog.set_editor_property("enable_volumetric_fog", False)
     pp = spawn(unreal.PostProcessVolume, label="Phone", folder="Light")
     pp.set_editor_property("unbound", True)
