@@ -98,7 +98,7 @@ def instances(path, material, label, folder):
 def litter():
     """Straw and muck: thick along the walls and in the corners where the hose pushes it, sparse in the open."""
     dice = random.Random(21)
-    for kind, material, counts, lo, hi in (("SM_Straw", "M_Straw", (5, 16, 44), 0.7, 1.1), ("SM_Clod", "M_Clod", (16, 60, 150), 0.5, 1.2)):
+    for kind, material, counts, lo, hi in (("SM_Straw", "M_Straw", (3, 9, 24), 0.6, 1.0), ("SM_Clod", "M_Clod", (16, 60, 150), 0.5, 1.2)):
         for i, count in enumerate(counts):
             c = instances(f"/Game/Pen/{kind}_{i}", material, f"{kind}_{i}", "Pen")
             for _ in range(count):

@@ -33,7 +33,7 @@ def main():
         shots = pathlib.Path(rest[1]).resolve() if len(rest) > 1 else HERE / "shots.json"
         name = "film"
         size = '-ResX=1920 -ResY=1080 -ForceRes -nosound -novsync' if mode == 'perf' else '-ResX=1920 -ResY=1080 -ForceRes -nosound -benchmark -fps=30'
-        line += f'/Game/Maps/Pen -game -windowed {size} -WashShots="{shots}" -WashOut="{out}" {" ".join(rest[2:])} '
+        line += f'/Game/Maps/Pen -game -windowed -RenderOffscreen {size} -WashShots="{shots}" -WashOut="{out}" {" ".join(rest[2:])} '
     line += ("" if mode == "play" else "-unattended ") + "-nosplash -nopause -stdout -FullStdOutLogOutput" + (f' -LocalDataCachePath="{cache}"' if cache else "")
     log = ROOT / "Saved/Logs" / f"{pathlib.Path(name).stem}.log"
     log.parent.mkdir(parents=True, exist_ok=True)

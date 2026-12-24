@@ -140,10 +140,10 @@ float3 comb = Texture2DSample(Coat, CoatSampler, q / 30 + Seed * 0.05).rgb;
 float hair = m.g;
 // The matted pelt. It lies back and down from the spine on both sides, and bends a little from place to place.
 float2 bend = float2(Texture2DSample(Noise, NoiseSampler, q * 0.006 + Seed * 0.21).r, Texture2DSample(Noise, NoiseSampler, q * 0.006 + 0.5).g) - 0.5;
-float3 pelt = Texture2DSampleBias(Coat2, Coat2Sampler, (float2(q.x, q.y) + float2(0.42 * abs(q.y), 0) + bend * 9) / 60 + Seed * 0.13, -0.4).rgb;
+float3 pelt = Texture2DSampleBias(Coat2, Coat2Sampler, (float2(q.x, q.y) + float2(0.42 * abs(q.y), 0) + bend * 9) / 46 + Seed * 0.13, -0.4).rgb;
 float dots = Texture2DSample(Noise, NoiseSampler, q * 0.052 + Seed * 0.31).b;
 // The baked map lays mud along the real coat. Fine specks break up its edges, so it clears in pinpricks and not in islands.
-float grain = saturate((m.r * 0.24 + pelt.b * 0.76 - 0.5) * 1.7 + 0.5);
+float grain = saturate((comb.b * 0.24 + pelt.b * 0.76 - 0.5) * 1.7 + 0.5);
 // The coat before washing. Where it is worn thin, skin shows between the specks. Legs and belly keep more, the face less.
 float high = saturate(p.z / 60);
 float worn = StartWash + (region - 0.5) * Patchiness * lerp(0.9, 3.2, saturate(StartWash * 4)) + (spots - 0.5) * Patchiness * 0.5 + (high - 0.55) * 0.5 * Patchiness - 0.10;
@@ -155,7 +155,7 @@ float need = 0.20 + 2.9 * grain * grain;
 float gone = STEP(w.r, need * 0.85, need * 1.15);
 float cover = coat * (1 - gone);
 // Under and around the coat lies a thin film that skin shows through. It goes with the first water.
-float thin = STEP(m.r * 0.6 + dots * 0.4 - worn, -0.62, 0.12) * (1 - STEP(w.r, 0.25, 1.9 + 1.2 * grain)) + 0.35 * STEP(p.z, 55, 10);
+float thin = STEP(pelt.b * 0.6 + dots * 0.4 - worn, -0.62, 0.12) * (1 - STEP(w.r, 0.25, 1.9 + 1.2 * grain)) + 0.35 * STEP(p.z, 55, 10);
 float left = saturate(1 - worn) * (1 - gone);
 float layer = cover;
 float hold = cover;
@@ -164,7 +164,7 @@ float wet = saturate(Wet + w.g * 0.5);
 float3 film = lerp(MudDark.rgb, MudTone.rgb, saturate(0.60 + 0.30 * (spots - 0.5) + 0.35 * (region - 0.5)));
 film *= lerp(1.0, 0.80, saturate(w.g)) * lerp(0.86, 1.12, m.g);
 float hairs = STEP(hair, 0.2, 0.8);
-float3 mud = film * lerp(1.0, lerp(0.16, 1.85, pow(pelt.r, 1.3)), lerp(0.40, 1.0, STEP(spots, 0.25, 0.70))) * lerp(0.80, 1.12, pelt.g) * lerp(0.9, 1.08, comb.g);
+float3 mud = film * lerp(1.0, lerp(0.22, 1.60, pelt.r), lerp(0.55, 1.0, STEP(spots, 0.25, 0.70))) * lerp(0.80, 1.12, pelt.g) * lerp(0.9, 1.08, comb.g);
 // Pigs differ: some are pinker, some yellower.
 float3 skin = bc * lerp(float3(1.0, 1.0, 1.0), Tint > 0 ? float3(1.03, 1.02, 0.86) : float3(1.0, 0.94, 1.02), abs(Tint)) * SkinTone.rgb;
 // Clean pigs still carry brown on the legs and belly, old scratches and yellowish patches.
@@ -193,19 +193,19 @@ float speck = grain;
 // Mud stands up from the skin and dries in ridges along the bristles.
 float2 e = float2(1.0 / 2048, 0);
 float3 mx = Texture2DSample(Mud, MudSampler, UV + e.xy).rgb, my = Texture2DSample(Mud, MudSampler, UV + e.yx).rgb;
-float2 slope = float2(mx.g - m.g, my.g - m.g) * lerp(0.30, 0.9, cover) + float2(mx.r - m.r, my.r - m.r) * cover * (1 - cover) * 4;
+float2 slope = float2(mx.g - m.g, my.g - m.g) * lerp(0.20, 0.30, cover) + float2(mx.r - m.r, my.r - m.r) * cover * (1 - cover);
 float2 n = (Texture2DSample(N, NSampler, UV).xy * 2 - 1) * NormalStrength;
 // Beads and runs of water on wet skin.
 float2 bead = float2(Texture2DSample(Noise, NoiseSampler, UV * 13).b, Texture2DSample(Noise, NoiseSampler, UV * 13 + 0.37).b) - 0.5;
 n += (bead * 0.13 + float2(0, hair - 0.5) * 0.55 * (1 - cover)) * wet - slope + (pore - 0.5) * 0.10 * (1 - cover);
 // Real hairs: x is a random shade, 0 on the skin, and y runs from root to tip. Muddy ones are dark and matted, washed ones pale.
 float strand = STEP(Hair.x, 0.02, 0.08);
-float3 muddy = lerp(film * 0.10, film * 1.1, pow(Hair.x, 4));
-float3 washed = skin * lerp(0.45, 1.25, Hair.x) + float3(0.02, 0.018, 0.014) * Hair.y;
+float3 muddy = lerp(film * 0.36, film * 1.15, pow(Hair.x, 2));
+float3 washed = skin * lerp(0.45, 1.05, Hair.x) + float3(0.008, 0.007, 0.006) * Hair.y;
 c = lerp(c, lerp(washed, muddy, STEP(hold, 0.15, 0.75)), strand);
 n *= 1 - strand;
 Normal = normalize(float3(n, 1));
-float rs = max(0.27, 0.80 * orm.g * (1 - 0.55 * wet) * lerp(0.90, 1.15, hairs) * lerp(0.9, 1.1, spots));
+float rs = max(0.36, 0.80 * orm.g * (1 - 0.55 * wet) * lerp(0.90, 1.15, hairs) * lerp(0.9, 1.1, spots));
 float rm = lerp(0.78, 0.42, wet * wet) * RAMP(m.g, 0, 1, 1.1, 0.85);
 Rough = lerp(rs, rm, cover);
 Scatter = saturate((1 - cover) * SkinScatter);
@@ -278,7 +278,7 @@ wetcon = lerp(wetcon, float3(0.16, 0.15, 0.135), STEP(Texture2DSample(Noise, Noi
 float3 c = lerp(wetcon, sludge, cover * lerp(0.72, 0.96, thick));
 // Muddy water off the pigs: opaque brown where it gathers, thin and streaky at the edge.
 float run = STEP(w.b * 1.15 + (mid - 0.5) * 0.55 + (fine - 0.5) * 0.30, 0.10, 1.15);
-c = lerp(c, float3(0.0088, 0.0071, 0.0052) * lerp(0.75, 1.2, fine), run * 0.88);
+c = lerp(c, float3(0.0135, 0.0106, 0.0072) * lerp(0.75, 1.2, fine), run * 0.88);
 c = lerp(c, mudc * float3(0.62, 0.48, 0.30), crust);
 // Water stands in the hollows and lies thin and broken elsewhere.
 float pool = STEP(Texture2DSample(Noise, NoiseSampler, xy * 0.16 + 0.55).g, 0.40, 0.66);
@@ -294,7 +294,7 @@ Rough = saturate(r + crust * 0.35 + Dry);
 float t = Time;
 // Ripples a few centimeters long. Close by, the mip stays high enough to leave whole smooth waves and no grain. Further off it lags, so they never blur into a mirror.
 float foot = Depth * 0.0018;
-float lod1 = max(2.6, log2(foot / 0.122) - 0.5), lod2 = max(3.6, log2(foot / 0.042) - 0.5);
+float lod1 = max(1.7, log2(foot / 0.122) - 0.5), lod2 = max(2.7, log2(foot / 0.042) - 0.5);
 float2 r1 = Texture2DSampleLevel(Ripple, RippleSampler, (xy + 0.5 * float2(mid, broad)) * float2(0.17, 0.80) + float2(0.013, 0.021) * t, lod1).xy * 2 - 1;
 float2 r2 = Texture2DSampleLevel(Ripple, RippleSampler, float2(xy.x * 0.94 + xy.y * 0.34, xy.y * 0.94 - xy.x * 0.34) * float2(0.55, 2.3) + float2(-0.031, 0.017) * t, lod2).xy * 2 - 1;
 float2 n = (r1 * 0.8 + r2 * 0.8) * float2(0.30, 1.35) * Ripples * lerp(0.7, 1.15, STEP(broad, 0.25, 0.75));
@@ -545,7 +545,7 @@ def main():
     build("M_Floor", FLOOR, dict(UV=UV0, Depth=unreal.MaterialExpressionPixelDepth, UVU=UV1, World=WORLD, VN=NORMAL, Time=TIME, Bank=[unreal.MaterialExpressionVertexColor, {"pin": "R"}],
                                  BC=tex("T_brushed_concrete_Diffuse"), ARM=tex("T_brushed_concrete_arm"), N=tex("T_brushed_concrete_nor_gl"),
                                  MudBC=tex("T_brown_mud_03_Diffuse"), MudN=tex("T_brown_mud_03_nor_gl"), Noise=noise, Ripple=ripple, Wash=("texparam", "T_Black"),
-                                 StartWash=0.38, Ripples=0.80, Uneven=0.16, Dry=0.0, SludgeThin=(0.0048, 0.0046, 0.0043, 1.0), SludgeThick=(0.0080, 0.0074, 0.0064, 1.0)),
+                                 StartWash=0.38, Ripples=0.80, Uneven=0.16, Dry=0.0, SludgeThin=(0.0085, 0.0078, 0.0066, 1.0), SludgeThick=(0.0165, 0.0145, 0.0112, 1.0)),
           {**std, "Spec": ("SPECULAR", 1)}, tangent_space_normal=False, used_with_nanite=True)
     solid = dict(used_with_nanite=True)
     build("M_Wall", WALL, dict(UV=UV0, World=WORLD, VN=NORMAL, BC=tex("T_concrete_wall_006_Diffuse"), ARM=tex("T_concrete_wall_006_arm"), N=tex("T_concrete_wall_006_nor_gl"),
@@ -557,7 +557,7 @@ def main():
     build("M_Straw", STRAW, dict(UV=UV0, Shade=VCOLOR, Seed=WORLD), {"Rough": ("ROUGHNESS", 1)}, two_sided=True, used_with_instanced_static_meshes=True, **solid)
     build("M_Clod", CLOD, dict(UV=UV0, World=WORLD, Noise=noise, BC=tex("T_brown_mud_02_Diffuse"), ARM=tex("T_brown_mud_02_arm"), N=tex("T_brown_mud_02_nor_gl")), std, used_with_instanced_static_meshes=True, **solid)
     build("M_Roof", ROOF, dict(UV=UV0, Noise=noise), mr, two_sided=True, **solid)
-    build("M_Tarp", TARP, dict(UV=UV0, Noise=noise, Light=480.0), {"Rough": ("ROUGHNESS", 1), "Glow": ("EMISSIVE_COLOR", 3)}, two_sided=True, **solid)
+    build("M_Tarp", TARP, dict(UV=UV0, Noise=noise, Light=330.0), {"Rough": ("ROUGHNESS", 1), "Glow": ("EMISSIVE_COLOR", 3)}, two_sided=True, **solid)
     for name, clean, dirty, rough, metal in (("M_HosePVC", (0.36, 0.29, 0.20), (0.075, 0.050, 0.028), 0.42, 0.0), ("M_PipeGrey", (0.15, 0.17, 0.19), (0.050, 0.040, 0.030), 0.36, 0.0),
                                              ("M_ClampSteel", (0.48, 0.47, 0.45), (0.13, 0.070, 0.038), 0.36, 0.95)):
         build(name, HOSE, dict(UV=UV0, Noise=noise, Clean=(*clean, 1.0), Dirty=(*dirty, 1.0), RoughBase=rough, MetalBase=metal), mr, **solid)
