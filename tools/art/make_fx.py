@@ -5,6 +5,7 @@ T_Pig_Pos.png   rest-pose position per texel (16 bit, 0..1 over the pig's bounds
 T_Noise.png     tileable noise: R broad, G medium, B fine, each ranked to a uniform distribution
 T_Ripple_N.png  tileable normal map of wind and splash ripples on a thin film of water (DirectX)
 PigSamples.inl  C++ list of points spread over the skin, for measuring how clean a pig is
+PigSkin.inl     a denser list with normals, for water to run over
 T_Spray.png     4x4 sprites. Rows from the top: jet clumps, mist, splash bursts, droplet streaks. R opacity, G light and shade
 """
 import pathlib
@@ -62,6 +63,17 @@ def pig_positions(size=1024):
     t = tri[rng.choice(len(tri), 420, p=area / area.sum())]
     q = (t[:, 0] + u[:, None] * (t[:, 1] - t[:, 0]) + v[:, None] * (t[:, 2] - t[:, 0])) * (100, -100, 100)
     (ROOT / "Source/WashPigs/PigSamples.inl").write_text("".join(f"\t\t{{ {a:.1f}f, {b:.1f}f, {c:.1f}f }},\n" for a, b, c in q), newline="\n")
+    # The same with normals and much denser, for water to run over.
+    r2, num = np.random.default_rng(5), 5200
+    pick = r2.choice(len(tri), num, p=area / area.sum())
+    u, v = r2.random((2, num))
+    u, v = np.where(u + v > 1, 1 - u, u), np.where(u + v > 1, 1 - v, v)
+    w = np.stack([1 - u - v, u, v], 1)
+    vn = np.array([v.normal for v in me.vertices])[np.array([t.vertices for t in me.loop_triangles])[pick]]
+    q = np.einsum("ij,ijk->ik", w, tri[pick]) * (100, -100, 100)
+    n = np.einsum("ij,ijk->ik", w, vn) * (1, -1, 1)
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    (ROOT / "Source/WashPigs/PigSkin.inl").write_text("".join("\t\t{ %.1ff, %.1ff, %.1ff, %.2ff, %.2ff, %.2ff },\n" % (*a, *b) for a, b in zip(q, n)), newline="\n")
     p = (co - lo) / (hi - lo)
     out, hit = np.zeros((size, size, 3)), np.zeros((size, size), bool)
     for t in me.loop_triangles:
@@ -141,14 +153,16 @@ def spray(n=512):
         b = rank(spectrum(n, 1.9, 1, 120))
         g = rank(spectrum(n, 0.3, 40, 256))
         rows.append([np.clip(1 - r, 0, 1) ** 1.3 * np.clip(b * 1.1 + 0.12, 0, 1) * (0.82 + 0.18 * g), 0.55 + 0.45 * b])
-        # Burst: rays of droplets leaving the centre with a dense torn core.
+        # Burst: a crown seen from the side. Rays of fine streaks leave a root near the left edge and fan out along +x.
         m = 1500
-        t, k = rng.uniform(0, 2 * np.pi, m), rng.beta(1.3, 2.4, m) * 0.95
-        lobes = 0.55 + 0.45 * np.interp(t, np.linspace(0, 2 * np.pi, 40), rng.uniform(0, 1, 40))
-        k = k * lobes
-        d = drops(n, (np.cos(t) * k + 1) * n / 2, (np.sin(t) * k + 1) * n / 2, rng.uniform(0.7, 2.1, m), 4 + 46 * k * rng.uniform(0.3, 1, m), t + rng.normal(0, 0.06, m), rng.uniform(0.25, 1, m))
-        core = np.clip(1 - r / 0.42, 0, 1) ** 1.6 * np.clip(rank(spectrum(n, 1.3, 2, 200)) * 1.5 - 0.2, 0, 1)
-        rows.append([np.maximum(d, core * 0.75), 0.6 + 0.4 * g])
+        ways = rng.normal(0, 0.42, 26)
+        t = ways[rng.integers(0, 26, m)] + rng.normal(0, 0.045, m)
+        k = 0.05 + 1.75 * rng.beta(1.0, 2.0, m) * (0.6 + 0.4 * np.cos(t))
+        d = drops(n, (np.cos(t) * k - 0.88 + 1) * n / 2, (np.sin(t) * k + 1) * n / 2, rng.uniform(0.6, 1.7, m), 8 + 60 * rng.random(m) ** 2, t + rng.normal(0, 0.03, m), rng.uniform(0.2, 1, m) * np.clip(1.25 - k * 0.55, 0.2, 1))
+        rr, tt = np.hypot(x + 0.88, y), np.arctan2(y, x + 0.88)
+        ray = np.interp(tt, np.linspace(-1.6, 1.6, 90), rng.uniform(0, 1, 90))
+        sheet_ = np.clip(1 - rr / (0.35 + 0.75 * ray), 0, 1) * np.clip(1.1 - abs(tt) / 0.95, 0, 1) * (0.35 + 0.65 * fine)
+        rows.append([np.maximum(d, sheet_ * 0.8), 0.6 + 0.4 * g])
         # Loose droplets streaked along +x.
         # A few big ones, many specks, gathered in two or three clusters with gaps between.
         m = 95

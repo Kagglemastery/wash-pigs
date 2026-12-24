@@ -18,6 +18,8 @@ public:
 	void Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, const FVector& Direction, const FVector& Eye);
 	/** A wet pig shaking itself. */
 	void Shed(const FVector& Center, const FVector& Extent, float Amount);
+	/** A drop of runoff letting go of the skin. */
+	void Drip(const FVector& Position, float Dirt);
 	/** Where the jet lands this frame, for sound. Zero strength when it does not. */
 	FVector HitPoint = FVector::ZeroVector;
 	float HitStrength = 0.f;

@@ -6,8 +6,8 @@
 
 namespace
 {
-	// Each brush drawn in a frame needs its own material instance, because draws run later on the render thread.
-	constexpr int32 MaxBrushesPerFrame = 4;
+	constexpr int32 PerDraw = 16;	// brushes in one draw, the same as in the brush materials
+	constexpr int32 MaxDraws = 4;	// each draw in a frame needs its own material instance, because draws run later on the render thread
 }
 
 UWashPaint::UWashPaint()
@@ -25,27 +25,28 @@ void UWashPaint::Setup(FIntPoint Size, UMaterialInterface* Brush)
 	Target->Filter = TF_Bilinear;
 	Target->InitAutoFormat(Size.X, Size.Y);
 	Target->UpdateResourceImmediate(true);
-	for (int32 i = 0; i < MaxBrushesPerFrame; ++i)
+	for (int32 i = 0; i < MaxDraws; ++i)
 	{
 		Brushes.Add(UMaterialInstanceDynamic::Create(Brush, this));
 	}
+	Fade = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_WashFade"));
 }
 
-void UWashPaint::Paint(const FVector& Position, float Radius, float Strength)
+void UWashPaint::Paint(const FWashBrush& Brush)
 {
-	for (FBrush& B : Queue)
+	for (FWashBrush& B : Queue)
 	{
-		if (FVector::DistSquared(B.Position, Position) < FMath::Square(Radius * 0.5f))
+		if (FMath::IsNearlyEqual(B.Radius, Brush.Radius, 0.5f) && FVector::DistSquared(B.Position, Brush.Position) < FMath::Square(Brush.Radius * 0.3f))
 		{
-			const float Sum = B.Strength + Strength;
-			B.Position = FMath::Lerp(B.Position, Position, Strength / Sum);
-			B.Strength = Sum;
+			B.Wash += Brush.Wash;
+			B.Wet += Brush.Wet;
+			B.Silt += Brush.Silt;
 			return;
 		}
 	}
-	if (Queue.Num() < 64)
+	if (Queue.Num() < PerDraw * MaxDraws * 2)
 	{
-		Queue.Add({ Position, Radius, Strength });
+		Queue.Add(Brush);
 	}
 }
 
@@ -62,18 +63,38 @@ float UWashPaint::GetCleanShare() const
 void UWashPaint::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	const int32 Num = FMath::Min(Queue.Num(), MaxBrushesPerFrame);
+	static const TArray<FName> Places = [] { TArray<FName> A; for (int32 i = 0; i < PerDraw; ++i) { A.Add(*FString::Printf(TEXT("A%d"), i)); } return A; }();
+	static const TArray<FName> Powers = [] { TArray<FName> A; for (int32 i = 0; i < PerDraw; ++i) { A.Add(*FString::Printf(TEXT("S%d"), i)); } return A; }();
+
+	Drying = Queue.Num() ? 25.f : Drying - DeltaTime;
+	FadeTimer += DeltaTime;
+	if (Drying > 0.f && FadeTimer > 0.1f && Fade)
+	{
+		FadeTimer = 0.f;
+		UKismetRenderingLibrary::DrawMaterialToRenderTarget(this, Target, Fade);
+	}
+	const int32 Num = FMath::Min(Queue.Num(), PerDraw * MaxDraws);
+	for (int32 Draw = 0; Draw * PerDraw < Num; ++Draw)
+	{
+		UMaterialInstanceDynamic* M = Brushes[Draw];
+		for (int32 i = 0; i < PerDraw; ++i)
+		{
+			const int32 k = Draw * PerDraw + i;
+			const FWashBrush B = k < Num ? Queue[k] : FWashBrush{ FVector(0, 0, -10000) };
+			M->SetVectorParameterValue(Places[i], FLinearColor(B.Position.X, B.Position.Y, B.Position.Z, B.Radius));
+			M->SetVectorParameterValue(Powers[i], FLinearColor(B.Wash, B.Wet, B.Silt, 0.f));
+		}
+		UKismetRenderingLibrary::DrawMaterialToRenderTarget(this, Target, M);
+	}
 	for (int32 i = 0; i < Num; ++i)
 	{
-		const FBrush& B = Queue[i];
-		UMaterialInstanceDynamic* M = Brushes[i];
-		M->SetVectorParameterValue(TEXT("Brush"), FLinearColor(B.Position.X, B.Position.Y, B.Position.Z, B.Radius));
-		M->SetScalarParameterValue(TEXT("Strength"), B.Strength);
-		UKismetRenderingLibrary::DrawMaterialToRenderTarget(this, Target, M);
+		const FWashBrush& B = Queue[i];
 		for (int32 s = 0; s < Samples.Num(); ++s)
 		{
-			const float D = FVector::Dist(Samples[s], B.Position) / B.Radius;
-			SampleWash[s] += B.Strength * FMath::Square(FMath::Max(0.f, 1.f - D * D));
+			if (FVector::DistSquared(Samples[s], B.Position) < FMath::Square(B.Radius * 0.85f))
+			{
+				SampleWash[s] += B.Wash;
+			}
 		}
 	}
 	Queue.RemoveAt(0, Num, EAllowShrinking::No);

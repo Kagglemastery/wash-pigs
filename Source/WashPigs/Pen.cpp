@@ -41,6 +41,19 @@ float APen::OnWater(const FHitResult& Hit, const FVector& Velocity, float Amount
 	const float Dirt = FMath::Clamp(1.f - Paint->SampleWash[i], 0.f, 1.f);
 	// The jet pushes a sheet of water ahead of itself, so it rinses beyond the point of impact.
 	const FVector Push = FVector(Velocity.X, Velocity.Y, 0).GetSafeNormal();
-	Paint->Paint(P + Push * 9.f, 30.f, 1.7f * Amount);
+	FWashBrush B;
+	B.Position = P + Push * 7.f;
+	B.Radius = 15.f;
+	B.Wash = 16.f * Amount;
+	B.Wet = 20.f * Amount;
+	Paint->Paint(B);
 	return Dirt;
+}
+
+void APen::SetStartWash(float Wash)
+{
+	if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(Floor->GetMaterial(0)))
+	{
+		M->SetScalarParameterValue(TEXT("StartWash"), Wash);
+	}
 }

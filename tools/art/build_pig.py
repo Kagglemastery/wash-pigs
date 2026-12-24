@@ -20,7 +20,7 @@ def make():
     return ob, rig, R.animate(rig)
 
 
-def bristles(ob, count=26000, seed=3):
+def bristles(ob, count=36000, seed=3):
     """Short coarse hair as single tapered triangles. Each one takes the UV and bone weights of its root, so it is
     muddy or clean exactly where the skin is. UV1 is (0.1 to 1 random shade, 0 root to 1 tip); the skin itself has UV1 at 0."""
     rng = np.random.default_rng(seed)
@@ -51,13 +51,13 @@ def bristles(ob, count=26000, seed=3):
     cell = np.floor(root / 0.022).astype(int)
     key = (cell[:, 0] * 73856093 ^ cell[:, 1] * 19349663 ^ cell[:, 2] * 83492791) % 4096
     clump = rng.normal(0, 1, (4096, 3))[key]
-    d = np.array([0, 1.0, -0.45]) + clump * 0.32 + rng.normal(0, 0.13, (count, 3))
+    d = np.array([0, 1.0, -0.45]) + clump * 0.13 + rng.normal(0, 0.09, (count, 3))
     d -= n * np.einsum("ij,ij->i", d, n)[:, None]
     d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9
     side = np.cross(n, d)
-    length = rng.uniform(0.010, 0.021, count)[:, None]
-    width = rng.uniform(0.0009, 0.0018, count)[:, None]
-    tip = root + d * length + n * length * rng.uniform(0.06, 0.30, count)[:, None]
+    length = rng.uniform(0.011, 0.023, count)[:, None]
+    width = rng.uniform(0.0010, 0.0019, count)[:, None]
+    tip = root + d * length + n * length * rng.uniform(0.03, 0.13, count)[:, None]
     base = root - n * 0.0006
     tri = np.stack([base - side * width, base + side * width, tip], 1)
     flip = np.einsum("ij,ij->i", np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), n) < 0

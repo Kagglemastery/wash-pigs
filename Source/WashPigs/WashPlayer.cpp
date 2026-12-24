@@ -16,6 +16,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
+#include "Pen.h"
 #include "Pig.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -295,9 +296,13 @@ void AWashGame::Film(float DeltaTime)
 	if (bCut && S.Wash >= 0.f)
 	{
 		FRandomStream Mix(4);
+		for (TActorIterator<APen> It(GetWorld()); It; ++It)
+		{
+			It->SetStartWash(FMath::Lerp(0.38f, 0.75f, S.Wash));
+		}
 		for (TActorIterator<APig> It(GetWorld()); It; ++It)
 		{
-			It->SetStartWash(FMath::Lerp(It->StartWash, Mix.FRandRange(0.8f, 2.1f), S.Wash));
+			It->SetStartWash(FMath::Lerp(It->StartWash, Mix.FRandRange(0.35f, 1.5f), S.Wash));
 		}
 	}
 	const float Total = S.Settle + S.Seconds;

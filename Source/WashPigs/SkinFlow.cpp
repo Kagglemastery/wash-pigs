@@ -1,0 +1,147 @@
+#include "SkinFlow.h"
+
+#include "WashPaint.h"
+
+namespace
+{
+	struct FSkinPoint
+	{
+		float X, Y, Z, NX, NY, NZ;
+	};
+	// Points and normals spread evenly over the rest-pose skin, cm, Unreal axes. Written by tools/art/make_fx.py.
+	const FSkinPoint Skin[] = {
+#include "PigSkin.inl"
+	};
+	constexpr float Cell = 6.f;
+
+	/** Skin points by grid cell. */
+	const TMultiMap<FIntVector, int32>& Grid()
+	{
+		static const TMultiMap<FIntVector, int32> Map = []
+		{
+			TMultiMap<FIntVector, int32> M;
+			for (int32 i = 0; i < UE_ARRAY_COUNT(Skin); ++i)
+			{
+				M.Add(FIntVector(FMath::FloorToInt(Skin[i].X / Cell), FMath::FloorToInt(Skin[i].Y / Cell), FMath::FloorToInt(Skin[i].Z / Cell)), i);
+			}
+			return M;
+		}();
+		return Map;
+	}
+}
+
+FVector FSkinFlow::Snap(const FVector& P, FVector& Normal)
+{
+	const FIntVector C(FMath::FloorToInt(P.X / Cell), FMath::FloorToInt(P.Y / Cell), FMath::FloorToInt(P.Z / Cell));
+	float Best = TNumericLimits<float>::Max();
+	int32 Index = INDEX_NONE;
+	const auto Try = [&](int32 i)
+	{
+		const float D = FVector::DistSquared(P, FVector(Skin[i].X, Skin[i].Y, Skin[i].Z));
+		if (D < Best)
+		{
+			Best = D;
+			Index = i;
+		}
+	};
+	TArray<int32, TInlineAllocator<32>> Near;
+	for (int32 x = -1; x <= 1; ++x)
+	{
+		for (int32 y = -1; y <= 1; ++y)
+		{
+			for (int32 z = -1; z <= 1; ++z)
+			{
+				Near.Reset();
+				Grid().MultiFind(C + FIntVector(x, y, z), Near);
+				for (const int32 i : Near)
+				{
+					Try(i);
+				}
+			}
+		}
+	}
+	if (Index == INDEX_NONE)
+	{
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Skin); ++i)
+		{
+			Try(i);
+		}
+	}
+	const FSkinPoint& S = Skin[Index];
+	Normal = FVector(S.NX, S.NY, S.NZ);
+	const FVector Q(S.X, S.Y, S.Z);
+	// On the plane of the nearest point, but never far from it.
+	const FVector Along = FVector::VectorPlaneProject(P - Q, Normal);
+	return Q + Along.GetClampedToMaxSize(2.5f);
+}
+
+void FSkinFlow::Land(const FVector& P, const FVector& Direction, float Dirt, float Amount, FRandomStream& Random)
+{
+	Debt += Amount * 130.f;
+	while (Debt > 1.f)
+	{
+		Debt -= 1.f;
+		if (Rivulets.Num() >= 90)
+		{
+			continue;
+		}
+		FVector Normal;
+		FRivulet R;
+		R.P = Snap(P + Random.GetUnitVector() * 3.f, Normal);
+		// The jet flattens into a sheet that shoots out along the skin, mostly onwards.
+		const FVector Out = FVector::VectorPlaneProject(Direction * 0.7f + Random.GetUnitVector(), Normal).GetSafeNormal();
+		R.V = Out * Random.FRandRange(60.f, 260.f);
+		R.Water = Random.FRandRange(0.5f, 1.f);
+		R.Silt = Dirt;
+		R.Radius = Random.FRandRange(1.1f, 2.6f);
+		R.Phase = Random.FRandRange(0.f, 100.f);
+		Rivulets.Add(R);
+	}
+}
+
+void FSkinFlow::Step(float DeltaTime, UWashPaint& Paint, FRandomStream& Random, TArray<FDrip>& Drips)
+{
+	const float Dt = FMath::Min(DeltaTime, 0.05f);
+	for (int32 i = Rivulets.Num() - 1; i >= 0; --i)
+	{
+		FRivulet& R = Rivulets[i];
+		const int32 Steps = FMath::Clamp(FMath::CeilToInt(R.V.Size() * Dt / (R.Radius * 1.2f)), 1, 4);
+		const float H = Dt / Steps;
+		bool bGone = false;
+		for (int32 s = 0; s < Steps && !bGone; ++s)
+		{
+			FVector Normal;
+			R.P = Snap(R.P, Normal);
+			const FVector Down = FVector::VectorPlaneProject(FVector(0, 0, -1), Normal);
+			// Gravity against the drag of the bristles. Clumps of hair push the water from side to side.
+			const FVector Across = FVector::CrossProduct(Normal, Down).GetSafeNormal();
+			R.Phase += H * 5.f;
+			R.V += (Down * 1300.f + Across * 420.f * FMath::PerlinNoise1D(R.Phase)) * H;
+			R.V *= FMath::Exp(-(9.f + 5.f * R.Silt) * H);
+			R.V = FVector::VectorPlaneProject(R.V, Normal);
+			R.P += R.V * H;
+			R.Water -= H * 0.6f;
+			FWashBrush B;
+			B.Position = R.P;
+			B.Radius = R.Radius * (0.7f + 0.5f * R.Water);
+			B.Wash = 19.f * R.Water * H;
+			B.Wet = 9.f * H;
+			B.Silt = (11.f * R.Silt - 1.f) * R.Water * H;
+			Paint.Paint(B);
+			R.Silt = FMath::Max(0.f, R.Silt - H * 0.35f);
+			// Water lets go where the skin faces the ground, and at the feet.
+			if (R.Water <= 0.f || R.P.Z < 1.5f || (Normal.Z < -0.75f && Random.FRand() < H * 9.f))
+			{
+				if (R.Water > 0.f && R.P.Z > 4.f)
+				{
+					Drips.Add({ R.P, R.Silt });
+				}
+				bGone = true;
+			}
+		}
+		if (bGone)
+		{
+			Rivulets.RemoveAtSwap(i, EAllowShrinking::No);
+		}
+	}
+}

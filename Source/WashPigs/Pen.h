@@ -17,6 +17,8 @@ public:
 	APen();
 
 	/** Water landed. Returns how dirty the floor is there. */
+	/** How much of the floor starts scoured, 0 to 1. */
+	void SetStartWash(float Wash);
 	float OnWater(const FHitResult& Hit, const FVector& Velocity, float Amount);
 
 	UPROPERTY(VisibleAnywhere, Category = "Pen")

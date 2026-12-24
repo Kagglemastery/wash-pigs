@@ -92,6 +92,16 @@ namespace
 			Turn(Output, "head", Z, 0.5f * Pose.HeadYaw);
 			Turn(Output, "neck_01", X, 0.5f * Pose.HeadPitch - Pose.Hunch);
 			Turn(Output, "head", X, 0.5f * Pose.HeadPitch);
+			// The trunk leans over planted feet: the hips roll and the legs roll back.
+			Turn(Output, "spine_01", Y, 0.6f * Pose.Roll);
+			Turn(Output, "spine_02", Y, 0.4f * Pose.Roll + 0.5f * Pose.BellySway);
+			Turn(Output, "spine_03", Y, 0.5f * Pose.BellySway);
+			Turn(Output, "neck_01", Y, -0.5f * (Pose.Roll + Pose.BellySway));
+			Turn(Output, "ear_01_l", Y, Pose.LeftEarSide);
+			Turn(Output, "ear_02_l", Y, 1.3f * Pose.LeftEarSide);
+			Turn(Output, "ear_01_r", Y, Pose.RightEarSide);
+			Turn(Output, "ear_02_r", Y, 1.3f * Pose.RightEarSide);
+			Turn(Output, "tail_01", X, Pose.TailLift);
 			Turn(Output, "ear_01_l", X, Pose.LeftEar);
 			Turn(Output, "ear_02_l", X, Pose.LeftEar);
 			Turn(Output, "ear_01_r", X, Pose.RightEar);

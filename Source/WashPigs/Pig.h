@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "PigAnim.h"
+#include "SkinFlow.h"
 #include "Pig.generated.h"
 
 class UAudioComponent;
@@ -69,7 +70,9 @@ private:
 	void Enter(EPigClip Next, float Seconds);
 	void PickNext();
 	bool Move(float DeltaTime);
-	FVector ToRest(FName Bone, const FVector& World) const;
+	FVector ToRest(FName Bone, const FVector& World, bool bVector = false) const;
+
+	FSkinFlow Flow;
 
 	EPigClip State = EPigClip::Idle;
 	FPigPose Pose;
@@ -84,7 +87,18 @@ private:
 	float Annoyance = 0.f;
 	float LookYaw = 0.f, LookPitch = 0.f, LookLeft = 0.f;
 	float WaterYaw = 0.f;
-	float EarTimer = 1.f, EarPulse = 0.f;
-	bool bLeftEar = false;
+
+	/** Pushes the pig off its spot, cm/s. Heavy bodies give way slowly. */
+	void Shove(const FVector2D& Impulse) { Push += Impulse; }
+	void Contact(float DeltaTime);
+
+	// The body as masses on springs. Muscles set where they pull to; water, steps, turns and other pigs push them around.
+	FPigSpring HeadYawS, HeadPitchS, SpineS, RollS, SwayS, HunchS, EarL, EarR, EarSideL, EarSideR, TailS, TailLiftS, FleshX, FleshZ;
+	FVector2D Push = FVector2D::ZeroVector;
+	FVector2D LastVelocity = FVector2D::ZeroVector;
+	FVector LastPlace = FVector::ZeroVector;
+	FVector DentAt = FVector::ZeroVector;
+	float Dent = 0.f;
+	float EarTimer = 1.f;
 	float GruntTimer = 5.f;
 };

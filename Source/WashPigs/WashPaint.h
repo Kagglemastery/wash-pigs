@@ -8,8 +8,18 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UTextureRenderTarget2D;
 
+/** A round stroke of water in a surface's rest space, cm. */
+struct FWashBrush
+{
+	FVector Position = FVector::ZeroVector;
+	float Radius = 1.f;
+	float Wash = 0.f;	// mud taken off
+	float Wet = 0.f;
+	float Silt = 0.f;	// brown water left behind, negative to rinse it away
+};
+
 /** Keeps where water has hit a surface. Brushes are spheres in the surface's own rest space, so UV seams never show.
- *  Target channels: R mud washed off, G wetness, B brown runoff. */
+ *  Target channels: R mud washed off, G wetness, B brown water. G and B drain away with time. */
 UCLASS()
 class WASHPIGS_API UWashPaint : public UActorComponent
 {
@@ -19,12 +29,11 @@ public:
 	UWashPaint();
 
 	void Setup(FIntPoint Size, UMaterialInterface* Brush);
-	/** Adds a brush for this frame. Position and radius in rest-space cm, strength in wash per hit. */
-	void Paint(const FVector& Position, float Radius, float Strength);
+	void Paint(const FWashBrush& Brush);
 	/** Share of the sample points that are clean, 0 to 1. */
 	float GetCleanShare() const;
 
-	/** Points the clean share is measured at, with the wash each needs to be clean. */
+	/** Points the clean share is measured at. A point is clean at 1. */
 	TArray<FVector> Samples;
 	TArray<float> SampleWash;
 
@@ -34,14 +43,11 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
-	struct FBrush
-	{
-		FVector Position;
-		float Radius;
-		float Strength;
-	};
-	TArray<FBrush> Queue;
+	TArray<FWashBrush> Queue;
+	float Drying = 0.f, FadeTimer = 0.f;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Brushes;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> Fade;
 };
