@@ -167,10 +167,10 @@ def spray(n=512):
         rows.append([np.maximum(d, sheet_ * 0.8), 0.6 + 0.4 * g])
         # Loose droplets streaked along +x.
         # A few big ones, many specks, gathered in two or three clusters with gaps between.
-        m = 95
-        where = rng.uniform(0.28, 0.72, (3, 2))[rng.integers(0, 3, m)] * n + rng.normal(0, n / 11, (m, 2))
+        m = 34
+        where = rng.uniform(0.12, 0.88, (m, 2)) * n
         big = rng.random(m) ** 6
-        d = drops(n, where[:, 0], where[:, 1], 0.7 + 6.5 * big, 3 + 60 * rng.random(m) ** 3, rng.normal(0, 0.22, m), 0.15 + 0.85 * rng.random(m) ** 1.8)
+        d = drops(n, where[:, 0], where[:, 1], 0.8 + 5.0 * big, 3 + 60 * rng.random(m) ** 3, rng.normal(0, 0.22, m), 0.15 + 0.85 * rng.random(m) ** 1.8)
         rows.append([d, np.full((n, n), 0.9)])
         for j, (a, s) in enumerate(rows):
             sheet[j * n:(j + 1) * n, i * n:(i + 1) * n, 0] = a * fade

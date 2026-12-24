@@ -7,7 +7,7 @@
 
 namespace
 {
-	constexpr int32 MaxParcels = 6500;
+	constexpr int32 MaxParcels = 8500;
 	constexpr float JetSpeed = 1850.f;		// cm/s
 	constexpr float JetRate = 1500.f;		// parcels per second
 	constexpr float Shutter = 1.f / 75.f;	// seconds of motion each sprite shows
@@ -110,7 +110,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 	FRandomStream Strand(FMath::FloorToInt(GetWorld()->GetTimeSeconds() * 24.f) * 7 + Random.RandRange(0, 6));
 	const FVector Ray = (Bounce * 0.8f + FVector::VectorPlaneProject(Strand.GetUnitVector(), Normal).GetSafeNormal() * Strand.FRandRange(0.3f, 1.1f) + Normal * Strand.FRandRange(0.f, 0.6f)).GetSafeNormal();
 	const float Throw = Strand.FRandRange(0.4f, 1.3f);
-	for (int32 i = 0; i < 2; ++i)
+	for (int32 i = 0; i < 3; ++i)
 	{
 		FParcel P;
 		P.Position = Hit.ImpactPoint + Normal * 1.5f;
@@ -119,7 +119,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Life = Random.FRandRange(0.25f, 0.8f);
 		const float Big = FMath::Pow(Random.FRand(), 5.f);
 		P.Size = 1.f + 3.5f * Big;
-		P.Growth = Random.FRandRange(3.f, 20.f);
+		P.Growth = Random.FRandRange(5.f, 42.f);
 		P.Opacity = (0.12f + 0.88f * FMath::Square(Random.FRand())) * (1.f - 0.4f * Big);
 		P.Drag = 1.5f;
 		P.Spin = 0.f;
@@ -128,7 +128,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.RandRange(0, 3);
 		Add(P);
 	}
-	if (Random.FRand() < 0.075f)
+	if (Random.FRand() < 0.10f)
 	{
 		// The crown: a fan of streaks rooted at the impact. It shoots out and tears apart within a few frames.
 		FParcel P;
@@ -146,7 +146,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.RandRange(0, 3);
 		Add(P);
 	}
-	if (Random.FRand() < 0.07f)
+	if (Random.FRand() < 0.16f)
 	{
 		FParcel P;
 		P.Position = Hit.ImpactPoint + Normal * 8.f + Random.GetUnitVector() * 6.f;
@@ -371,7 +371,12 @@ void UWaterSpray::Draw(const FVector& Eye)
 			const float Left = 1.f - P.Age / P.Life;
 			Alpha *= FMath::Min(1.f, P.Age * 6.f + 0.2f) * FMath::Min(1.f, Left * 1.8f);
 		}
-		const FVector A = Along * Length, B = Side * Width;
+		if (P.Kind == Burst)
+		{
+			Width = FMath::Min(Width, Length * 1.5f);
+		}
+		// Every other sprite is mirrored, so the few pictures there are do not repeat visibly.
+		const FVector A = Along * Length, B = Side * Width * (int32(P.Life * 1000.f) & 1 ? 1.f : -1.f);
 		const int32 k = i * 4;
 		V[k] = Middle - A - B;
 		V[k + 1] = Middle + A - B;
