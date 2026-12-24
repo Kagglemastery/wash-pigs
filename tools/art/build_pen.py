@@ -423,4 +423,5 @@ def main():
         render(s, o.render, o.samples, o.exposure)
 
 
-main()
+if __name__ == "__main__":
+    main()
