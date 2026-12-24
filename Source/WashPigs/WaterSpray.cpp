@@ -80,8 +80,8 @@ void UWaterSpray::Emit(float DeltaTime, const FVector& Nozzle, const FVector& Di
 		P.Size = Random.FRandRange(0.8f, 2.2f);
 		P.Growth = 6.f + 40.f * FMath::Square(Random.FRand());
 		// The pump delivers the water in uneven lumps, which show as the jet breaks up.
-		P.Opacity = 0.36f * (0.35f + 2.2f * FMath::Square(Random.FRand()));
-		const float Lump = FMath::Clamp(0.75f + 2.0f * FMath::PerlinNoise1D(When * 38.f) + 1.2f * FMath::PerlinNoise1D(When * 103.f + 9.f), 0.4f, 1.8f);
+		P.Opacity = 0.27f * (0.25f + 2.5f * FMath::Square(Random.FRand()));
+		const float Lump = FMath::Clamp(0.72f + 2.6f * FMath::PerlinNoise1D(When * 34.f) + 1.9f * FMath::PerlinNoise1D(When * 97.f + 9.f), 0.10f, 2.2f);
 		P.Drag = Random.FRandRange(0.25f, 0.6f);
 		P.Spin = Lump;	// sprites of the jet do not spin, so this holds how much water the lump has
 		P.Dirt = 0.f;
@@ -262,9 +262,9 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 	}
 	// Water already in the air follows a sweep part of the way. A real jet is short-lived enough that it bends rather than kinks.
 	const bool bSweep = bOn && bWasOn && FVector::Dist(LastNozzle, Nozzle) < 100.f;
-	const FQuat Turn = bSweep ? FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(LastDirection, Direction), 0.88f) : FQuat::Identity;
+	const FQuat Turn = bSweep ? FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(LastDirection, Direction), 0.75f) : FQuat::Identity;
 	const FVector Pivot = LastNozzle;
-	const FVector Shift = bSweep ? (Nozzle - LastNozzle) * 0.88f : FVector::ZeroVector;
+	const FVector Shift = bSweep ? (Nozzle - LastNozzle) * 0.75f : FVector::ZeroVector;
 	// Existing water first, so new water is not moved twice.
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(Water), false, GetOwner());
 	Query.bReturnPhysicalMaterial = false;
