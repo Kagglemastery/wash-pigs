@@ -94,7 +94,7 @@ void APig::Enter(EPigClip Next, float Seconds)
 void APig::PickNext()
 {
 	const float Roll = Random.FRand();
-	if (bWanders && !bHold && Roll < 0.46f)
+	if (bWanders && !bHold && Roll < 0.62f)
 	{
 		Goal = FVector2D(Random.FRandRange(Bounds.Min.X, Bounds.Max.X), Random.FRandRange(Bounds.Min.Y, Bounds.Max.Y));
 		Enter(EPigClip::Walk, Random.FRandRange(2.f, 6.f));
@@ -235,7 +235,7 @@ void APig::Tick(float DeltaTime)
 		{
 			Rate = FMath::Max(Speed / (WalkSpeed * Size), 0.15f);
 		}
-		Pose.Time[i] += DeltaTime * Rate;
+		Pose.Time[i] += DeltaTime * (i == int32(EPigClip::Idle) ? 1.6f : Rate);
 		static const float Lengths[] = { 6.f, 32.f / 30.f, 5.f, 1.6f };
 		if (i == int32(EPigClip::Idle) || i == int32(EPigClip::Walk))
 		{
@@ -259,13 +259,13 @@ void APig::Tick(float DeltaTime)
 	LookLeft -= DeltaTime;
 	if (LookLeft < 0.f)
 	{
-		LookLeft = Random.FRandRange(1.2f, 5.f);
+		LookLeft = Random.FRandRange(0.5f, 2.8f);
 		LookYaw = Random.FRandRange(-34.f, 34.f);
 		LookPitch = Random.FRandRange(-10.f, 14.f);
 	}
 	const float Wetting = FMath::Clamp(1.f - SinceWater / 0.5f, 0.f, 1.f);
 	const float Free = State == EPigClip::Sniff || State == EPigClip::Shake ? 0.25f : 1.f;
-	Pose.HeadYaw = FMath::FInterpTo(Pose.HeadYaw, FMath::Lerp(LookYaw * Free, WaterYaw, Wetting), DeltaTime, 3.f);
+	Pose.HeadYaw = FMath::FInterpTo(Pose.HeadYaw, FMath::Lerp(LookYaw * Free, WaterYaw, Wetting), DeltaTime, 4.5f);
 	Pose.HeadPitch = FMath::FInterpTo(Pose.HeadPitch, FMath::Lerp(LookPitch * Free, -14.f, Wetting), DeltaTime, 3.f);
 	Pose.Hunch = FMath::FInterpTo(Pose.Hunch, Wetting * 4.f, DeltaTime, 5.f);
 	Pose.SpineYaw = FMath::FInterpTo(Pose.SpineYaw, TurnRate * 0.55f, DeltaTime, 4.f);

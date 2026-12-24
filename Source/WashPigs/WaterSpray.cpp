@@ -72,14 +72,14 @@ void UWaterSpray::Emit(float DeltaTime, const FVector& Nozzle, const FVector& Di
 		const FVector D = (FMath::Lerp(Direction, LastDirection, Back).GetSafeNormal() + Wander * 0.015f).GetSafeNormal();
 		const float Pulse = 1.f + 0.05f * FMath::PerlinNoise1D((GetWorld()->GetTimeSeconds() - Back * DeltaTime) * 14.f);
 		FParcel P;
-		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (8.f + 120.f * FMath::Cube(Random.FRand()));
+		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (14.f + 130.f * FMath::Cube(Random.FRand()));
 		P.Position = FMath::Lerp(Nozzle, LastNozzle, Back) + P.Velocity * Back * DeltaTime;
 		P.Age = Back * DeltaTime;
 		P.Life = 1.6f;
-		P.Size = Random.FRandRange(0.7f, 1.6f);
+		P.Size = Random.FRandRange(0.8f, 2.2f);
 		P.Growth = 8.f + 50.f * FMath::Square(Random.FRand());
 		// The pump delivers the water in uneven lumps, which show as the jet breaks up.
-		P.Opacity = 0.27f * Random.FRandRange(0.5f, 1.4f) ;
+		P.Opacity = 0.21f * Random.FRandRange(0.5f, 1.4f) ;
 		const float Lump = FMath::Clamp(0.8f + 1.5f * FMath::PerlinNoise1D(When * 38.f) + 0.8f * FMath::PerlinNoise1D(When * 103.f + 9.f), 0.1f, 1.8f);
 		P.Drag = Random.FRandRange(0.25f, 0.6f);
 		P.Spin = Lump;	// sprites of the jet do not spin, so this holds how much water the lump has
@@ -119,9 +119,10 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Velocity = (Bounce + Fan * Random.FRandRange(0.5f, 1.1f) + Normal * Strand.FRandRange(0.f, 0.8f)).GetSafeNormal() * Speed * Throw * (0.04f + 0.24f * FMath::Square(Random.FRand()));
 		P.Age = 0.f;
 		P.Life = Random.FRandRange(0.25f, 0.75f);
-		P.Size = 1.6f + 7.f * FMath::Cube(Random.FRand());
-		P.Growth = Random.FRandRange(6.f, 36.f);
-		P.Opacity = 0.14f + 0.8f * FMath::Cube(Random.FRand());
+		const float Big = FMath::Pow(Random.FRand(), 5.f);
+		P.Size = 1.2f + 11.f * Big;
+		P.Growth = Random.FRandRange(4.f, 40.f);
+		P.Opacity = (0.10f + 0.9f * FMath::Cube(Random.FRand())) * (1.f - 0.5f * Big);
 		P.Drag = 1.8f;
 		P.Spin = 0.f;
 		P.Dirt = Dirt * Random.FRandRange(0.3f, 1.f);
@@ -138,7 +139,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Life = Random.FRandRange(0.08f, 0.26f);
 		P.Size = Random.FRandRange(6.f, 17.f);
 		P.Growth = Random.FRandRange(60.f, 190.f);
-		P.Opacity = Random.FRandRange(0.2f, 0.65f);
+		P.Opacity = Random.FRandRange(0.12f, 0.45f);
 		P.Drag = 3.f;
 		P.Spin = Random.FRandRange(0.f, 6.28f);
 		P.Dirt = Dirt * 0.5f;
@@ -210,6 +211,11 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 	{
 		return;
 	}
+	// Water already in the air follows a sweep part of the way. A real jet is short-lived enough that it bends rather than kinks.
+	const bool bSweep = bOn && bWasOn && FVector::Dist(LastNozzle, Nozzle) < 100.f;
+	const FQuat Turn = bSweep ? FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(LastDirection, Direction), 0.6f) : FQuat::Identity;
+	const FVector Pivot = LastNozzle;
+	const FVector Shift = bSweep ? (Nozzle - LastNozzle) * 0.6f : FVector::ZeroVector;
 	// Existing water first, so new water is not moved twice.
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(Water), false, GetOwner());
 	Query.bReturnPhysicalMaterial = false;
@@ -219,6 +225,11 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 	{
 		FParcel& P = Parcels[i];
 		P.Age += DeltaTime;
+		if (P.Kind == Jet && bSweep)
+		{
+			P.Position = Pivot + Turn.RotateVector(P.Position - Pivot) + Shift;
+			P.Velocity = Turn.RotateVector(P.Velocity);
+		}
 		const FVector From = P.Position;
 		const float Air = P.Kind == Jet ? P.Drag * FMath::Clamp(P.Age * 3.f, 0.f, 1.6f) : P.Drag;
 		P.Velocity *= FMath::Exp(-Air * DeltaTime);
@@ -307,7 +318,7 @@ void UWaterSpray::Draw(const FVector& Eye)
 		float Length = P.Size, Width = P.Size;
 		FVector Side;
 		// Things right in front of the lens would cover the view.
-		const float Near = FMath::Clamp((FVector::Dist(Eye, P.Position) - (P.Kind == Jet ? 14.f : P.Kind == Drops ? 70.f : 80.f)) / (P.Kind == Jet ? 30.f : P.Kind == Drops ? 130.f : 200.f), 0.f, 1.f);
+		const float Near = FMath::Clamp((FVector::Dist(Eye, P.Position) - (P.Kind == Jet ? 14.f : P.Kind == Drops ? 70.f : 80.f)) / (P.Kind == Jet ? 30.f : P.Kind == Drops ? 190.f : 200.f), 0.f, 1.f);
 		float Alpha = P.Opacity * Near;
 		if (P.Kind == Jet || P.Kind == Drops)
 		{

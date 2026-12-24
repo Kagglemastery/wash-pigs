@@ -8,6 +8,7 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
 #include "HAL/PlatformMisc.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -30,6 +31,9 @@ AWashPlayer::AWashPlayer()
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
 	Camera->SetFieldOfView(66.f);
+	// Draw a little past the frame and crop it, so a pan does not reveal unfinished pixels along the edge.
+	Camera->SetOverscan(0.04f);
+	Camera->SetCropOverscan(true);
 	Hose = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Hose"));
 	Hose->SetupAttachment(RootComponent);
 	Hose->SetUsingAbsoluteLocation(true);
@@ -250,6 +254,7 @@ void AWashGame::StartPlay()
 		O->TryGetNumberField(TEXT("frames"), S.Frames);
 		O->TryGetBoolField(TEXT("spray"), S.bSpray);
 		O->TryGetBoolField(TEXT("hold"), S.bHold);
+		O->TryGetBoolField(TEXT("keys"), S.bKeys);
 		Shots.Add(S);
 	}
 }
@@ -292,12 +297,31 @@ void AWashGame::Film(float DeltaTime)
 		FRandomStream Mix(4);
 		for (TActorIterator<APig> It(GetWorld()); It; ++It)
 		{
-			It->SetStartWash(FMath::Lerp(It->StartWash, Mix.FRandRange(0.35f, 1.7f), S.Wash));
+			It->SetStartWash(FMath::Lerp(It->StartWash, Mix.FRandRange(0.8f, 2.1f), S.Wash));
 		}
 	}
 	const float Total = S.Settle + S.Seconds;
 	const float Alpha = FMath::SmoothStep(0.f, 1.f, FMath::Clamp((Time - S.Settle) / S.Seconds, 0.f, 1.f));
+	if (S.bKeys)
+	{
+		// Hold W and the left mouse button and pull the mouse right, as a player would.
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		const auto Send = [PC](const FKey& Key, EInputEvent Event, float Amount)
+		{
+			PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, Event, Amount, Key.IsAxis1D() ? 1 : -1));
+		};
+		if (bCut)
+		{
+			Send(EKeys::W, IE_Pressed, 1.f);
+			Send(EKeys::LeftMouseButton, IE_Pressed, 1.f);
+			UE_LOG(LogTemp, Display, TEXT("LogWash keys start at %s facing %.1f"), *Player->GetActorLocation().ToCompactString(), Player->Camera->GetComponentRotation().Yaw);
+		}
+		Send(EKeys::MouseX, IE_Axis, 0.35f);
+	}
+	else
+	{
 	Player->Drive(FMath::Lerp(S.Eye, S.EyeEnd, Alpha), FMath::Lerp(S.Look, S.LookEnd, Alpha), FMath::Lerp(S.Aim, S.AimEnd, Alpha), S.bSpray && Time > 0.f, bCut);
+	}
 	bCut = false;
 	if (Time > Total - (S.Frames - 1 - Taken) * 0.1f)
 	{
@@ -310,6 +334,10 @@ void AWashGame::Film(float DeltaTime)
 			{
 				Clean += It->GetCleanShare();
 				++Num;
+			}
+			if (S.bKeys)
+			{
+				UE_LOG(LogTemp, Display, TEXT("LogWash keys end at %s facing %.1f water %d"), *Player->GetActorLocation().ToCompactString(), Player->Camera->GetComponentRotation().Yaw, int32(Player->Water->HitStrength > 0.f));
 			}
 			UE_LOG(LogTemp, Display, TEXT("LogWash %s clean %.3f fps %.0f"), *S.Name, Clean / FMath::Max(1, Num), ShotFrames / FMath::Max(0.001, ShotTime));
 			ShotTime = 0.0;
