@@ -101,16 +101,19 @@ def pig():
     o.automated_import_should_detect_type = False
     o.create_physics_asset = True
     o.skeletal_mesh_import_data.normal_import_method = unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
-    run([task(SRC / "export/SK_Pig.fbx", "/Game/Pig", options=o)])
-    sk = LIB.load_asset("/Game/Pig/SK_Pig")
-    if not sk.physics_asset:
-        unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).create_physics_asset(sk)
-    LIB.save_loaded_asset(sk)
-    if sk.physics_asset:
-        print("BODIES", unreal.PigBodies.build_bodies(sk))
-        LIB.save_loaded_asset(sk.physics_asset)
-    b = sk.get_bounds()
-    print("PIG", b.origin, b.box_extent, sk.skeleton, sk.physics_asset)
+    for name in ("SK_Pig_2", "SK_Pig_1", "SK_Pig"):  # the body shapes share one skeleton
+        if LIB.does_asset_exist("/Game/Pig/SK_Pig"):
+            o.skeleton = LIB.load_asset("/Game/Pig/SK_Pig").skeleton
+        run([task(SRC / f"export/{name}.fbx", "/Game/Pig", options=o)])
+        sk = LIB.load_asset(f"/Game/Pig/{name}")
+        if not sk.physics_asset:
+            unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).create_physics_asset(sk)
+        LIB.save_loaded_asset(sk)
+        if sk.physics_asset:
+            print("BODIES", unreal.PigBodies.build_bodies(sk))
+            LIB.save_loaded_asset(sk.physics_asset)
+        b = sk.get_bounds()
+        print("PIG", name, b.origin, b.box_extent, sk.skeleton, sk.physics_asset)
     jobs = []
     for p in sorted((SRC / "export").glob("A_*.fbx")):
         a = unreal.FbxImportUI()

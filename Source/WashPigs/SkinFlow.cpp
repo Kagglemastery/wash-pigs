@@ -12,62 +12,95 @@ namespace
 	const FSkinPoint Skin[] = {
 #include "PigSkin.inl"
 	};
+	// The same spots of skin on the other body shapes.
+	const FVector3f Others[][UE_ARRAY_COUNT(Skin)] = {
+#include "PigShapes.inl"
+	};
+	static_assert(UE_ARRAY_COUNT(Others) == FSkinFlow::Shapes - 1);
 	constexpr float Cell = 6.f;
 
-	/** Skin points by grid cell. */
-	const TMultiMap<FIntVector, int32>& Grid()
+	FVector Point(int32 Shape, int32 i)
 	{
-		static const TMultiMap<FIntVector, int32> Map = []
+		return Shape ? FVector(Others[Shape - 1][i]) : FVector(Skin[i].X, Skin[i].Y, Skin[i].Z);
+	}
+
+	FIntVector CellOf(const FVector& P)
+	{
+		return FIntVector(FMath::FloorToInt(P.X / Cell), FMath::FloorToInt(P.Y / Cell), FMath::FloorToInt(P.Z / Cell));
+	}
+
+	/** Skin points by grid cell, for each shape. */
+	const TMultiMap<FIntVector, int32>& Grid(int32 Shape)
+	{
+		static const TArray<TMultiMap<FIntVector, int32>> Maps = []
 		{
-			TMultiMap<FIntVector, int32> M;
-			for (int32 i = 0; i < UE_ARRAY_COUNT(Skin); ++i)
+			TArray<TMultiMap<FIntVector, int32>> M;
+			M.SetNum(FSkinFlow::Shapes);
+			for (int32 s = 0; s < FSkinFlow::Shapes; ++s)
 			{
-				M.Add(FIntVector(FMath::FloorToInt(Skin[i].X / Cell), FMath::FloorToInt(Skin[i].Y / Cell), FMath::FloorToInt(Skin[i].Z / Cell)), i);
+				for (int32 i = 0; i < UE_ARRAY_COUNT(Skin); ++i)
+				{
+					M[s].Add(CellOf(Point(s, i)), i);
+				}
 			}
 			return M;
 		}();
-		return Map;
+		return Maps[Shape];
 	}
+
+	int32 Nearest(const FVector& P, int32 Shape)
+	{
+		float Best = TNumericLimits<float>::Max();
+		int32 Index = 0;
+		const auto Try = [&](int32 i)
+		{
+			const float D = FVector::DistSquared(P, Point(Shape, i));
+			if (D < Best)
+			{
+				Best = D;
+				Index = i;
+			}
+		};
+		const FIntVector C = CellOf(P);
+		TArray<int32, TInlineAllocator<32>> Near;
+		bool bFound = false;
+		for (int32 x = -1; x <= 1; ++x)
+		{
+			for (int32 y = -1; y <= 1; ++y)
+			{
+				for (int32 z = -1; z <= 1; ++z)
+				{
+					Near.Reset();
+					Grid(Shape).MultiFind(C + FIntVector(x, y, z), Near);
+					bFound |= Near.Num() > 0;
+					for (const int32 i : Near)
+					{
+						Try(i);
+					}
+				}
+			}
+		}
+		for (int32 i = 0; !bFound && i < UE_ARRAY_COUNT(Skin); ++i)
+		{
+			Try(i);
+		}
+		return Index;
+	}
+}
+
+FVector FSkinFlow::ToBase(const FVector& P, int32 Shape)
+{
+	if (Shape <= 0 || Shape >= Shapes)
+	{
+		return P;
+	}
+	const int32 i = Nearest(P, Shape);
+	return Point(0, i) + (P - Point(Shape, i));
 }
 
 FVector FSkinFlow::Snap(const FVector& P, FVector& Normal)
 {
-	const FIntVector C(FMath::FloorToInt(P.X / Cell), FMath::FloorToInt(P.Y / Cell), FMath::FloorToInt(P.Z / Cell));
-	float Best = TNumericLimits<float>::Max();
-	int32 Index = INDEX_NONE;
-	const auto Try = [&](int32 i)
-	{
-		const float D = FVector::DistSquared(P, FVector(Skin[i].X, Skin[i].Y, Skin[i].Z));
-		if (D < Best)
-		{
-			Best = D;
-			Index = i;
-		}
-	};
-	TArray<int32, TInlineAllocator<32>> Near;
-	for (int32 x = -1; x <= 1; ++x)
-	{
-		for (int32 y = -1; y <= 1; ++y)
-		{
-			for (int32 z = -1; z <= 1; ++z)
-			{
-				Near.Reset();
-				Grid().MultiFind(C + FIntVector(x, y, z), Near);
-				for (const int32 i : Near)
-				{
-					Try(i);
-				}
-			}
-		}
-	}
-	if (Index == INDEX_NONE)
-	{
-		for (int32 i = 0; i < UE_ARRAY_COUNT(Skin); ++i)
-		{
-			Try(i);
-		}
-	}
-	const FSkinPoint& S = Skin[Index];
+	const FSkinPoint& S = Skin[Nearest(P, 0)];
 	Normal = FVector(S.NX, S.NY, S.NZ);
 	const FVector Q(S.X, S.Y, S.Z);
 	// On the plane of the nearest point, but never far from it.

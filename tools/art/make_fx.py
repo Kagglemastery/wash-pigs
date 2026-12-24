@@ -6,9 +6,11 @@ T_Noise.png     tileable noise: R broad, G medium, B fine, each ranked to a unif
 T_Ripple_N.png  tileable normal map of wind and splash ripples on a thin film of water (DirectX)
 PigSamples.inl  C++ list of points spread over the skin, for measuring how clean a pig is
 PigSkin.inl     a denser list with normals, for water to run over
+PigShapes.inl   the same spots on the other body shapes
+SourceArt/pig/bounds.json  the bounds T_Pig_Pos covers, in Unreal's axes, for materials.py
 T_Spray.png     4x4 sprites. Rows from the top: jet clumps, mist, splash bursts, droplet streaks. R opacity, G light and shade
 """
-import pathlib
+import json, pathlib
 import bpy
 import numpy as np
 
@@ -55,6 +57,7 @@ def pig_positions(size=1024):
     uv = np.array([d.uv for d in me.uv_layers[0].data])
     lo, hi = co.min(0), co.max(0)
     print("BOUNDS", lo.round(5).tolist(), hi.round(5).tolist())
+    (ROOT / "SourceArt/pig/bounds.json").write_text(json.dumps([[100 * float(v) for v in (lo[0], -hi[1], lo[2])], [100 * float(v) for v in (hi[0], -lo[1], hi[2])]]))
     # Area-weighted surface points in Unreal's axes and centimeters.
     tri = co[np.array([t.vertices for t in me.loop_triangles])]
     area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
@@ -74,6 +77,13 @@ def pig_positions(size=1024):
     n = np.einsum("ij,ijk->ik", w, vn) * (1, -1, 1)
     n /= np.linalg.norm(n, axis=1)[:, None]
     (ROOT / "Source/WashPigs/PigSkin.inl").write_text("".join("\t\t{ %.1ff, %.1ff, %.1ff, %.2ff, %.2ff, %.2ff },\n" % (*a, *b) for a, b in zip(q, n)), newline="\n")
+    idx = np.array([t.vertices for t in me.loop_triangles])[pick]
+    shapes = []
+    for k in (1, 2):
+        c = np.array([x.co for x in bpy.data.objects[f"SK_Pig_{k}"].data.vertices])
+        q = np.einsum("ij,ijk->ik", w, c[idx]) * (100, -100, 100)
+        shapes.append("\t\t{\n" + "".join("\t\t\t{ %.1ff, %.1ff, %.1ff },\n" % tuple(a) for a in q) + "\t\t},\n")
+    (ROOT / "Source/WashPigs/PigShapes.inl").write_text("".join(shapes), newline="\n")
     p = (co - lo) / (hi - lo)
     out, hit = np.zeros((size, size, 3)), np.zeros((size, size), bool)
     for t in me.loop_triangles:

@@ -2,6 +2,8 @@
 
 The surfaces are written as HLSL so they can be reviewed as text and match the Blender look scripts in tools/art.
 """
+import json
+import pathlib
 import sys
 import unreal
 
@@ -119,7 +121,8 @@ WORLD = unreal.MaterialExpressionWorldPosition
 NORMAL = unreal.MaterialExpressionVertexNormalWS
 VCOLOR = unreal.MaterialExpressionVertexColor
 TIME = unreal.MaterialExpressionTime
-LO, HI = "float3(-20.099, -55.978, 0)", "float3(20.099, 83.461, 71.409)"
+# Bounds of the pig that T_Pig_Pos was baked over, written by tools/art/make_fx.py.
+LO, HI = (f"float3({', '.join(str(round(v, 3)) for v in b)})" for b in json.loads((pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())) / "SourceArt/pig/bounds.json").read_text()))
 
 # ---------------------------------------------------------------- pig
 PIG = f"""
@@ -134,19 +137,22 @@ float region = Texture2DSample(Noise, NoiseSampler, q * 0.0045 + Seed * float2(0
 float spots = Texture2DSample(Noise, NoiseSampler, q * 0.021 + Seed * float2(0.71, 0.13)).g;
 // Specks a few millimeters to a centimeter wide, drawn out along the hair. Uniform from 0 to 1, so a share of them can be covered.
 float3 comb = Texture2DSample(Coat, CoatSampler, q / 30 + Seed * 0.05).rgb;
-float hair = comb.r;
+float hair = m.g;
 float dots = Texture2DSample(Noise, NoiseSampler, q * 0.052 + Seed * 0.31).b;
-float grain = comb.b;
+// The baked map lays mud along the real coat. Fine specks break up its edges, so it clears in pinpricks and not in islands.
+float grain = saturate((m.r * 0.42 + comb.b * 0.58 - 0.5) * 1.35 + 0.5);
 // The coat before washing. Where it is worn thin, skin shows between the specks. Legs and belly keep more, the face less.
 float high = saturate(p.z / 60);
 float worn = StartWash + (region - 0.5) * Patchiness * 2.9 + (spots - 0.5) * Patchiness * 0.5 + (high - 0.55) * 0.5 * Patchiness + 0.07;
-float coat = STEP(grain - worn, -0.05, 0.08);
+float coat = STEP(grain - worn, -0.05, 0.13);
 // Around the coat the skin stays stained: a tan film that thins out over a hand's width.
 float tan_ = STEP(worn, 1.25, 0.25) * lerp(0.55, 1.1, grain);
 // Water takes the loose mud at once and the specks caught at the roots of the hair last.
 float need = 0.35 + 2.3 * grain * grain;
 float gone = STEP(w.r, need * 0.85, need * 1.15);
 float cover = coat * (1 - gone);
+// Under and around the coat lies a thin film that skin shows through. It goes with the first water.
+float thin = STEP(m.r * 0.6 + dots * 0.4 - worn, -0.62, 0.12) * (1 - STEP(w.r, 0.25, 1.9 + 1.2 * grain));
 float left = saturate(1 - worn) * (1 - gone);
 float layer = cover;
 float hold = cover;
@@ -155,7 +161,7 @@ float wet = saturate(Wet + w.g * 0.5);
 float3 film = lerp(MudDark.rgb, MudTone.rgb, saturate(0.45 + 0.50 * (spots - 0.5) + 0.7 * (region - 0.5)));
 film *= lerp(1.0, 0.80, saturate(w.g)) * lerp(0.86, 1.12, m.g);
 float hairs = STEP(hair, 0.2, 0.8);
-float3 mud = film * lerp(0.30, 1.18, STEP(hair, 0.06, 0.42)) * lerp(0.78, 1.12, comb.g);
+float3 mud = film * lerp(1.10, 0.42, STEP(hair, 0.45, 0.85)) * lerp(0.86, 1.08, comb.g);
 // Pigs differ: some are pinker, some yellower.
 float3 skin = bc * lerp(float3(1.0, 1.0, 1.0), Tint > 0 ? float3(1.03, 1.02, 0.86) : float3(1.0, 0.94, 1.02), abs(Tint)) * SkinTone.rgb;
 // Clean pigs still carry brown on the legs and belly, old scratches and yellowish patches.
@@ -163,7 +169,7 @@ float low = RAMP(p.z, 2, 46, 0.85, 0.0);
 float old = STEP(Texture2DSample(Noise, NoiseSampler, q * 0.016 + Seed * 0.37).g, 0.50, 0.95) * 0.22 * saturate(1.3 - w.r * 0.2);
 float nick = STEP(Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.16, q.y * 0.035) + Seed * 0.11).b, 0.88, 0.97) * 0.25;
 // Brown water: a thin film with thicker threads, gone from where the jet itself has just been.
-float silt = saturate(w.b * 1.3) * lerp(0.45, 1.0, STEP(spots * 0.6 + dots * 0.4, 0.25, 0.70));
+float silt = saturate(w.b * 2.0) * lerp(0.45, 1.0, STEP(spots * 0.6 + dots * 0.4, 0.25, 0.70));
 // A little silt stays in the pores round the edge of a cleaned lane.
 float rim = tan_ * (1 - STEP(w.r, 0.5, 2.4)) * 0.70;
 float stain = saturate(max(low, old) * lerp(0.6, 1.2, dots) + nick + rim);
@@ -175,7 +181,8 @@ skin *= lerp(0.84, 1.06, pore);
 stain = saturate(stain + STEP(Texture2DSample(Noise, NoiseSampler, q * 0.036 + Seed * 0.77).b + (region - 0.5) * 0.12, 0.965, 1.01) * 0.75);
 float3 stained = lerp(skin, lerp(skin, float3(0.235, 0.130, 0.066), 0.78), stain);
 stained = lerp(stained, film * float3(0.72, 0.56, 0.40), silt * 0.85);
-float3 c = lerp(stained, mud, cover * 0.96);
+stained = lerp(stained, stained * 0.35 + film * 0.62, thin * 0.62);
+float3 c = lerp(stained, mud, cover * 0.94);
 c *= lerp(0.38, 1.0, STEP(p.z, 0, 50));
 c = lerp(c, float3(0.12, 0.05, 0.035), 1 - orm.r);
 float speck = grain;
@@ -186,7 +193,7 @@ float2 slope = float2(mx.g - m.g, my.g - m.g) * lerp(0.30, 0.9, cover) + float2(
 float2 n = (Texture2DSample(N, NSampler, UV).xy * 2 - 1) * NormalStrength;
 // Beads and runs of water on wet skin.
 float2 bead = float2(Texture2DSample(Noise, NoiseSampler, UV * 13).b, Texture2DSample(Noise, NoiseSampler, UV * 13 + 0.37).b) - 0.5;
-n += (bead * 0.42 + float2(0, hair - 0.5) * 0.55 * (1 - cover)) * wet - slope + (pore - 0.5) * 0.10 * (1 - cover);
+n += (bead * 0.24 + float2(0, hair - 0.5) * 0.55 * (1 - cover)) * wet - slope + (pore - 0.5) * 0.10 * (1 - cover);
 // Real hairs: x is a random shade, 0 on the skin, and y runs from root to tip. Muddy ones are dark and matted, washed ones pale.
 float strand = STEP(Hair.x, 0.02, 0.08);
 float3 muddy = lerp(film * 0.10, film * 1.1, pow(Hair.x, 4));
@@ -194,7 +201,7 @@ float3 washed = skin * lerp(0.45, 1.25, Hair.x) + float3(0.02, 0.018, 0.014) * H
 c = lerp(c, lerp(washed, muddy, STEP(hold, 0.15, 0.75)), strand);
 n *= 1 - strand;
 Normal = normalize(float3(n, 1));
-float rs = 0.72 * orm.g * (1 - 0.80 * wet) * lerp(0.65, 1.75, hairs) * lerp(0.75, 1.25, spots);
+float rs = 0.80 * orm.g * (1 - 0.52 * wet) * lerp(0.80, 1.35, hairs) * lerp(0.75, 1.25, spots);
 float rm = lerp(0.78, 0.42, wet * wet) * RAMP(m.g, 0, 1, 1.1, 0.85);
 Rough = lerp(rs, rm, cover);
 Scatter = saturate((1 - cover) * SkinScatter);
@@ -507,8 +514,8 @@ def main():
     noise, ripple = tex("T_Noise"), tex("T_Ripple_N")
     std = {"Rough": ("ROUGHNESS", 1), "Normal": ("NORMAL", 3)}
     build("M_Pig", PIG, dict(UV=UV0, Hair=UV1, BC=tex("T_Pig_BC"), Mud=tex("T_Pig_Mud"), ORM=tex("T_Pig_ORM"), N=tex("T_Pig_N"), Pos=tex("T_Pig_Pos"), Wash=("texparam", "T_Black"),
-                             Coat=tex("T_Coat"), Noise=noise, StartWash=0.0, Patchiness=0.3, Seed=0.0, Tint=0.0, Wet=0.80, NormalStrength=3.0, SkinScatter=0.65,
-                             MudTone=(0.150, 0.088, 0.040, 1.0), MudDark=(0.080, 0.045, 0.020, 1.0), SkinTone=(0.50, 0.69, 0.76, 1.0)),
+                             Coat=tex("T_Coat"), Noise=noise, StartWash=0.0, Patchiness=0.3, Seed=0.0, Tint=0.0, Wet=0.80, NormalStrength=2.2, SkinScatter=0.42,
+                             MudTone=(0.140, 0.092, 0.045, 1.0), MudDark=(0.086, 0.056, 0.027, 1.0), SkinTone=(0.51, 0.405, 0.375, 1.0)),
           {**std, "Scatter": ("OPACITY", 1), "Spec": ("SPECULAR", 1), "AO": ("AMBIENT_OCCLUSION", 1)},
           profile=profile() if FILTER in "M_Pig" else None, shift=(PIG_SHIFT, dict(UV=UV0, Pos=tex("T_Pig_Pos"), VN=NORMAL, Time=TIME, Flesh=(0.0, 0.0, 0.0, 0.0), DentAt=(0.0, 0.0, -1000.0, 0.0))), shading_model=S.MSM_SUBSURFACE_PROFILE, used_with_skeletal_mesh=True)
     add = dict(shading_model=S.MSM_UNLIT, blend_mode=B.BLEND_ADDITIVE)

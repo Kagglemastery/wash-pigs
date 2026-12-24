@@ -11,17 +11,18 @@ Aim the hose, spray, mud breaks up in ragged patches, brown water runs off, pink
 | Player | First-person character at phone height (1.7 m eye, standing on the pen's kerb). 66 degree FOV. The hose arm moves first, the phone hand follows on a damped spring (`FollowAim`), swings past a little and tips into turns. Hand shake and footsteps come on top. |
 | Water jet | `WaterSpray`, a CPU sprite simulation (no Niagara). Jet lumps fly ballistically, break up with distance and trace against the pen and the pigs. A hit makes splash strands, fine drops and mist, and washes the pig. Thick mud also breaks off in dark chips. A few drops fall between the lens and the pig. |
 | Washing | Each pig owns a 1024 render target in its unique UVs. The jet scours a hard-edged spot. `SkinFlow` then runs rivulets over the rest-pose skin: thrown out by the jet, pulled downhill, slowed by bristles. They strip lanes, pick up silt and drip off. Up to 64 brushes a frame, 16 to a draw. |
-| Mud pattern | `T_Coat` from `make_fx.py`: combed, matted bristles lying along the body. It sets the mud colour, where skin shows through and which flecks wash off last. |
+| Mud pattern | `T_Pig_Mud` lays mud along the baked coat. Fine specks from `T_Coat` break its edges into pinpricks. A thin tan film lies under and around it and goes with the first water. |
 | Runoff | Target channels: R mud washed off, G wetness, B brown water. `M_WashFade` drains G and B ten times a second, at the rate in `WashPaint.Drain`. Dirty drops that land feed up to 70 slow brown streams on the floor (`Pen.Runoff`), which wander towards the gutter and thin out. The jet pushes them aside. |
-| Skin | `M_Pig`: a mud film over skin, plus 26,000 real bristles in the mesh that share the UVs of their root, so they are muddy or clean with the skin. Wetness lowers roughness. |
-| Pigs | `Pig`, one skeletal mesh and four clips (idle, walk, shake, sniff). On top, damped springs for head, spine, trunk, ears, tail and loose flesh, pushed by the jet, steps, turns and other pigs. Bodies that touch shove each other apart. Not a full ragdoll. `PigBodies` makes one collision hull per bone, so water hits the visible skin. |
+| Skin | `M_Pig`: a mud film over skin, plus 36,000 real bristles in the mesh that share the UVs of their root, so they are muddy or clean with the skin. Wetness lowers roughness. |
+| Pig sculpt | `pig_head.py` and `pig_body.py` reshape the source mesh (`shape`), add folds for the baked normal map (`detail`) and make three body shapes (`variant`). Vertex order and UVs never change. |
+| Pigs | `Pig`, three body shapes on one skeleton and four clips (idle, walk, shake, sniff). Paint and runoff live on shape 0: `FSkinFlow::ToBase` moves a hit on another shape to the same spot of skin. On top, damped springs for head, spine, trunk, ears, tail and loose flesh, pushed by the jet, steps, turns and other pigs. Bodies that touch shove each other apart. Not a full ragdoll. `PigBodies` makes one collision hull per bone, so water hits the visible skin. |
 | Pen | Nanite meshes from `tools/art/build_pen.py`. The floor material uses the `Sludge` vertex colour and a pooling mask. |
 | Light | Lumen with hardware ray tracing. `hausdorf_meadow` skylight, dark roof, missing roof sheets that make the glare patches. Real units: an overcast noon of about 15,000 lux. The exposure is metered between EV100 6.6 and 9.0 and drifts as the view turns to the daylight. |
 | Phone picture | `M_Phone`, a post material that replaces Unreal's tonemapper: AgX curve, warm white balance, barrel distortion, colour fringe, sharpening, lens smears that glow in bright light, vignette and grain. |
 | Sound | `AWashPlayer::Listen` runs five loops all the time and blends their loudness: hose hiss, water on mud, on clean skin and on the floor, and the barn. The hit loops sit at the point of impact. Pigs grunt through `SA_Pen`. |
 
 ## Budget
-Target 60 fps at 1080p on an RTX 3060 12GB, drawn at 75% and upscaled with TSR. Measured: 44 to 62 fps while spraying, depending on the view.
+Target 60 fps at 1080p on an RTX 3060 12GB, drawn at 75% and upscaled with TSR. Measured: 39 to 62 fps while spraying, depending on the view. Three of six runs on 2026-12-24 also dipped to 13 to 25 fps with the same build; cause not found. With the new pen, water and pigs together: median frame 17.8 ms, 95th percentile 22.7 ms.
 
 ## Order
 1. Pen and light. 2. Player and jet. 3. One pig washing. 4. Herd behaviour. 5. Sound and polish. Run `verify` after each.

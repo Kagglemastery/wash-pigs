@@ -33,6 +33,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Pig")
 	float Size = 1.13f;
 
+	/** Body shape: 0 average, 1 longer and leaner, 2 heavier. */
+	UPROPERTY(EditAnywhere, Category = "Pig", meta = (ClampMin = 0, ClampMax = 2))
+	int32 Shape = 0;
+
 	/** How clean the pig starts: 0 caked, 1 clean. */
 	UPROPERTY(EditAnywhere, Category = "Pig")
 	float StartWash = 0.f;

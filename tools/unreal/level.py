@@ -66,18 +66,18 @@ def pen():
 
 
 def pigs():
-    sk = LIB.load_asset("/Game/Pig/SK_Pig")
+    shapes = [LIB.load_asset(f"/Game/Pig/{n}") for n in ("SK_Pig", "SK_Pig_1", "SK_Pig_2")]
 
-    def one(x, y, heading, size, wash, patch, tint, wanders, label):
+    def one(x, y, heading, size, wash, patch, tint, wanders, shape, label):
         a = spawn(unreal.Pig, (x, -y, 0), (0, heading - 90, 0), label, "Pigs")
-        a.get_component_by_class(unreal.SkeletalMeshComponent).set_skinned_asset_and_update(sk)  # shows the pig in the editor
-        for k, v in dict(size=size, start_wash=wash, patchiness=patch, tint=tint, wanders=wanders).items():
+        a.get_component_by_class(unreal.SkeletalMeshComponent).set_skinned_asset_and_update(shapes[shape])  # shows the pig in the editor
+        for k, v in dict(size=size, start_wash=wash, patchiness=patch, tint=tint, wanders=wanders, shape=shape).items():
             a.set_editor_property(k, v)
 
     for i, h in enumerate(HERD):
-        one(*h, True, f"Pig_{i:02d}")
+        one(*h, True, i % 3, f"Pig_{i:02d}")
     for i, (x, y, h, w) in enumerate(NEXT):
-        one(x, y, h, rng.uniform(1.05, 1.16), w, 0.4, rng.uniform(-0.5, 0.6), False, f"Neighbour_{i:02d}")
+        one(x, y, h, rng.uniform(1.05, 1.16), w, 0.4, rng.uniform(-0.5, 0.6), False, (i + 1) % 3, f"Neighbour_{i:02d}")
 
 
 def instances(path, material, label, folder):
