@@ -298,7 +298,7 @@ void AWashGame::Film(float DeltaTime)
 		FRandomStream Mix(4);
 		for (TActorIterator<APen> It(GetWorld()); It; ++It)
 		{
-			It->SetStartWash(FMath::Lerp(0.38f, 0.75f, S.Wash));
+			It->SetStartWash(FMath::Lerp(0.38f, 1.0f, S.Wash));
 		}
 		for (TActorIterator<APig> It(GetWorld()); It; ++It)
 		{

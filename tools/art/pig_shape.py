@@ -121,8 +121,12 @@ def reshape(ob):
     # Lop ears: larger, and folded forward and out over the eyes, more towards the tip.
     w = ear_weight(p, e)
     q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1) - EAR_BASE
-    q *= (1 + 0.30 * w)[:, None]
-    for axis, amount in ((0, 105.0), (1, 22.0)):
+    # Broad leaves rather than long strips: a little shorter and much wider than the source.
+    tip = q[w > 0.9].mean(0)
+    tip /= np.linalg.norm(tip)
+    along = np.outer(q @ tip, tip)
+    q = along * (1 + 0.06 * w)[:, None] + (q - along) * (1 + 0.60 * np.sin(np.pi * np.clip(w, 0, 1)) - 0.55 * smooth(w, 0.72, 1.0))[:, None]
+    for axis, amount in ((0, 74.0), (1, 46.0)):
         a = np.radians(amount) * w
         i, j = ((1, 2), (2, 0))[axis]
         u, v = q[:, i].copy(), q[:, j].copy()

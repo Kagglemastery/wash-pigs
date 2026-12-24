@@ -447,7 +447,7 @@ void APig::OnWater(const FHitResult& Hit, const FVector& Direction, float Amount
 	B.Radius = 5.2f / Size;
 	B.Wash = 34.f * Amount;
 	B.Wet = 30.f * Amount;
-	B.Silt = -7.f * Amount;
+	B.Silt = -4.f * Amount;
 	Paint->Paint(B);
 	Flow.Land(B.Position, ToRest(Hit.BoneName, Direction, true), GetDirtAt(Hit), Amount, Random);
 	SinceWater = 0.f;

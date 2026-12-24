@@ -103,9 +103,10 @@ def pig_positions(size=1024):
 
 
 def ripples(n=1024):
-    h = spectrum(n, 1.0, 10, 90, (1.0, 0.55)) + 0.5 * spectrum(n, 0.6, 60, 260)
-    k = 1.0
+    # A narrow band of wavelengths: smooth wavelets that give crisp, separate glints. Fine noise here turns the glare to frost.
+    h = spectrum(n, 0.8, 14, 58, (1.0, 0.8))
     dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2
+    k = 0.30 / np.sqrt((dx ** 2 + dy ** 2).mean())
     nrm = np.stack([-dx * k, -dy * k, np.full_like(h, 1.0)], -1)
     nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
     save("T_Ripple_N.png", nrm * 0.5 + 0.5)
@@ -155,12 +156,12 @@ def spray(n=512):
         g = rank(spectrum(n, 0.3, 40, 256))
         rows.append([np.clip(1 - r, 0, 1) ** 1.3 * np.clip(b * 1.1 + 0.12, 0, 1) * (0.82 + 0.18 * g), 0.55 + 0.45 * b])
         # Burst: a crown seen from the side. Rays of fine streaks leave a root near the left edge and fan out along +x.
-        m = 1500
+        m = 1100
         ways, reach = rng.normal(0, 0.48, 13), rng.uniform(0.35, 1.1, 13)
         way = rng.integers(0, 13, m)
         t = ways[way] + rng.normal(0, 0.10, m)
         k = 0.05 + 1.75 * rng.beta(1.0, 2.0, m) * (0.6 + 0.4 * np.cos(t)) * reach[way]
-        d = drops(n, (np.cos(t) * k - 0.88 + 1) * n / 2, (np.sin(t) * k + 1) * n / 2, 0.6 + 3.4 * rng.random(m) ** 5, 4 + 40 * rng.random(m) ** 3, t + rng.normal(0, 0.10, m), rng.uniform(0.2, 1, m) * np.clip(1.25 - k * 0.55, 0.2, 1))
+        d = drops(n, (np.cos(t) * k - 0.88 + 1) * n / 2, (np.sin(t) * k + 1) * n / 2, 0.7 + 5.0 * rng.random(m) ** 4, 3 + 30 * rng.random(m) ** 3, t + rng.normal(0, 0.24, m), rng.uniform(0.2, 1, m) * np.clip(1.25 - k * 0.55, 0.2, 1))
         rr, tt = np.hypot(x + 0.88, y), np.arctan2(y, x + 0.88)
         ray = np.interp(tt, np.linspace(-1.6, 1.6, 90), rng.uniform(0, 1, 90))
         sheet_ = np.clip(1 - rr / (0.35 + 0.75 * ray), 0, 1) * np.clip(1.1 - abs(tt) / 0.95, 0, 1) * (0.35 + 0.65 * fine)
@@ -170,7 +171,7 @@ def spray(n=512):
         m = 34
         where = rng.uniform(0.12, 0.88, (m, 2)) * n
         big = rng.random(m) ** 6
-        d = drops(n, where[:, 0], where[:, 1], 0.8 + 5.0 * big, 3 + 60 * rng.random(m) ** 3, rng.normal(0, 0.22, m), 0.15 + 0.85 * rng.random(m) ** 1.8)
+        d = drops(n, where[:, 0], where[:, 1], 0.8 + 3.0 * big, 3 + 60 * rng.random(m) ** 3, rng.normal(0, 0.22, m), 0.15 + 0.85 * rng.random(m) ** 1.8)
         rows.append([d, np.full((n, n), 0.9)])
         for j, (a, s) in enumerate(rows):
             sheet[j * n:(j + 1) * n, i * n:(i + 1) * n, 0] = a * fade
