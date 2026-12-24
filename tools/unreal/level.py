@@ -122,7 +122,7 @@ def light():
     s.set_editor_property("cubemap_resolution", 512)
     s.set_editor_property("intensity", 3.0)
     s.set_editor_property("lower_hemisphere_is_black", False)
-    s.set_editor_property("light_color", unreal.Color(r=255, g=242, b=218, a=255))  # phone white balance
+    s.set_editor_property("light_color", unreal.Color(r=255, g=250, b=240, a=255))  # phone white balance
     fog = spawn(unreal.ExponentialHeightFog, (300, -450, 0), label="Haze", folder="Light").component
     fog.set_editor_property("fog_density", 0.012)
     fog.set_editor_property("enable_volumetric_fog", False)
@@ -132,7 +132,7 @@ def light():
     for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=2.25,
                      motion_blur_amount=0.45, depth_of_field_fstop=2.8, depth_of_field_focal_distance=300.0, motion_blur_max=4.0, bloom_intensity=0.35, vignette_intensity=0.18, film_grain_intensity=0.12, sharpen=0.4,
                      lumen_final_gather_quality=1.5, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.5, lumen_max_reflection_bounces=1,
-                     color_saturation=unreal.Vector4(0.96, 0.96, 0.96, 1.0), color_contrast=unreal.Vector4(0.90, 0.90, 0.90, 1.0), color_offset=unreal.Vector4(0.007, 0.007, 0.0072, 0.0)).items():
+                     color_saturation=unreal.Vector4(1.02, 1.02, 1.02, 1.0), color_contrast=unreal.Vector4(0.95, 0.95, 0.95, 1.0), color_offset=unreal.Vector4(0.0035, 0.0037, 0.0042, 0.0)).items():
         try:
             p.set_editor_property("override_" + k, True)
             p.set_editor_property(k, v)

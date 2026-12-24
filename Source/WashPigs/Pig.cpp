@@ -351,7 +351,7 @@ float APig::GetCleanShare() const
 
 void APig::OnWater(const FHitResult& Hit, const FVector& Direction, float Amount)
 {
-	Paint->Paint(ToRest(Hit.BoneName, Hit.ImpactPoint), 15.f / Size, 1.9f * Amount);
+	Paint->Paint(ToRest(Hit.BoneName, Hit.ImpactPoint), 21.f / Size, 2.9f * Amount);
 	SinceWater = 0.f;
 	Soaked += Amount;
 	Annoyance += Amount * 0.22f;

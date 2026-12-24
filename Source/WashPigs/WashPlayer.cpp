@@ -135,7 +135,7 @@ void AWashPlayer::Tick(float DeltaTime)
 	FRotator Shake;
 	Shake.Pitch = 1.9f * Noise(0.62f, 3.1f) + (0.45f + 0.35f * Kick) * Noise(3.7f, 9.4f) + (0.10f + 0.12f * Kick) * Noise(9.f, 1.7f) + 0.55f * Walk * FMath::Sin(Stride * UE_TWO_PI * 2.f);
 	Shake.Yaw = 2.1f * Noise(0.53f, 17.3f) + (0.42f + 0.35f * Kick) * Noise(3.2f, 23.9f) + (0.10f + 0.12f * Kick) * Noise(8.3f, 5.2f) + 0.45f * Walk * FMath::Sin(Stride * UE_TWO_PI);
-	Shake.Roll = 1.6f + 3.6f * Noise(0.41f, 31.7f) + 0.6f * Noise(2.6f, 37.7f) + 0.6f * Walk * FMath::Sin(Stride * UE_TWO_PI + 0.6f);
+	Shake.Roll = 2.4f + 5.5f * Noise(0.41f, 31.7f) + 0.6f * Noise(2.6f, 37.7f) + 0.6f * Walk * FMath::Sin(Stride * UE_TWO_PI + 0.6f);
 	const FQuat Look = FQuat(View) * FQuat(Shake);
 	FVector Eye = bScripted ? ScriptEye : Feet + FVector(0, 0, EyeHeight);
 	Eye += Look.RotateVector(FVector(1.2f * Noise(0.6f, 41.f), 1.8f * Noise(0.5f, 47.f), 1.5f * Noise(0.7f, 53.f)));

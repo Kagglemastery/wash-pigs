@@ -72,14 +72,14 @@ void UWaterSpray::Emit(float DeltaTime, const FVector& Nozzle, const FVector& Di
 		const FVector D = (FMath::Lerp(Direction, LastDirection, Back).GetSafeNormal() + Wander * 0.015f).GetSafeNormal();
 		const float Pulse = 1.f + 0.05f * FMath::PerlinNoise1D((GetWorld()->GetTimeSeconds() - Back * DeltaTime) * 14.f);
 		FParcel P;
-		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (8.f + 62.f * FMath::Square(Random.FRand()));
+		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (8.f + 120.f * FMath::Cube(Random.FRand()));
 		P.Position = FMath::Lerp(Nozzle, LastNozzle, Back) + P.Velocity * Back * DeltaTime;
 		P.Age = Back * DeltaTime;
 		P.Life = 1.6f;
 		P.Size = Random.FRandRange(0.7f, 1.6f);
 		P.Growth = 8.f + 50.f * FMath::Square(Random.FRand());
 		// The pump delivers the water in uneven lumps, which show as the jet breaks up.
-		P.Opacity = 0.42f * Random.FRandRange(0.5f, 1.4f) ;
+		P.Opacity = 0.27f * Random.FRandRange(0.5f, 1.4f) ;
 		const float Lump = FMath::Clamp(0.8f + 1.5f * FMath::PerlinNoise1D(When * 38.f) + 0.8f * FMath::PerlinNoise1D(When * 103.f + 9.f), 0.1f, 1.8f);
 		P.Drag = Random.FRandRange(0.25f, 0.6f);
 		P.Spin = Lump;	// sprites of the jet do not spin, so this holds how much water the lump has
@@ -136,9 +136,9 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Velocity = (Bounce + Random.GetUnitVector() * 0.6f) * Speed * Random.FRandRange(0.03f, 0.20f);
 		P.Age = 0.f;
 		P.Life = Random.FRandRange(0.08f, 0.26f);
-		P.Size = Random.FRandRange(5.f, 11.f);
-		P.Growth = Random.FRandRange(50.f, 130.f);
-		P.Opacity = 0.30f;
+		P.Size = Random.FRandRange(6.f, 17.f);
+		P.Growth = Random.FRandRange(60.f, 190.f);
+		P.Opacity = Random.FRandRange(0.2f, 0.65f);
 		P.Drag = 3.f;
 		P.Spin = Random.FRandRange(0.f, 6.28f);
 		P.Dirt = Dirt * 0.5f;
@@ -165,6 +165,16 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		{
 			P.Opacity = Random.FRandRange(0.10f, 0.28f);
 			P.Life *= 0.5f;
+			P.Size = Random.FRandRange(4.f, 9.f);
+			P.Growth = Random.FRandRange(8.f, 22.f);
+		}
+		else if (P.Cell == 3)
+		{
+			// A few large, faint puffs make the haze that hangs over the pigs.
+			P.Size = Random.FRandRange(18.f, 34.f);
+			P.Growth = Random.FRandRange(25.f, 50.f);
+			P.Opacity = 0.022f;
+			P.Life *= 1.5f;
 		}
 		Add(P);
 	}
@@ -308,7 +318,7 @@ void UWaterSpray::Draw(const FVector& Eye)
 			if (P.Kind == Jet)
 			{
 				Length = FMath::Max(Length, Width * 1.7f);
-				Alpha *= FMath::Lerp(1.f, P.Spin, FMath::Clamp(P.Age * 5.f, 0.f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
+				Alpha *= FMath::Lerp(1.f, P.Spin, FMath::Clamp(P.Age * 10.f, 0.f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
 			}
 		}
 		else
