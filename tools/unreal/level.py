@@ -97,7 +97,7 @@ def instances(path, material, label, folder):
 def litter():
     """Straw and muck: thick along the walls and in the corners where the hose pushes it, sparse in the open."""
     dice = random.Random(21)
-    for kind, material, counts, lo, hi in (("SM_Straw", "M_Straw", (12, 34, 80), 0.7, 1.1), ("SM_Clod", "M_Clod", (16, 60, 150), 0.5, 1.2)):
+    for kind, material, counts, lo, hi in (("SM_Straw", "M_Straw", (5, 16, 44), 0.7, 1.1), ("SM_Clod", "M_Clod", (16, 60, 150), 0.5, 1.2)):
         for i, count in enumerate(counts):
             c = instances(f"/Game/Pen/{kind}_{i}", material, f"{kind}_{i}", "Pen")
             for _ in range(count):
@@ -120,6 +120,10 @@ def outside():
     ground = mesh("/Engine/BasicShapes/Plane", "M_Ground", "Outside", (600, -700, -14), scale=160, label="Ground")
     ground.static_mesh_component.set_collision_profile_name("NoCollision")
 
+    # What stands behind the pens: a trampled bank, a bulk sack of feed, and scrub in clumps with gaps between them.
+    mesh("/Game/Pen/SM_Bank", "M_Bank", "Outside", (500, -1640, -18), yaw=0, scale=1.0, label="Bank").static_mesh_component.set_collision_profile_name("NoCollision")
+    mesh("/Game/Pen/SM_Sack", "M_Sack", "Outside", (590, -1850, 0), yaw=22, scale=1.25, label="Sack").static_mesh_component.set_collision_profile_name("NoCollision")
+
     def scatter(name, material, count, near, far, lo, hi, sink=0.0, behind=False):
         """Instances in a ring outside the building, thickest behind the pens where the player looks."""
         c = instances(f"/Game/Plants/{name}", material, f"Plants_{name}", "Outside")
@@ -127,13 +131,15 @@ def outside():
         while n < count:
             x, y = rng.uniform(-300 - far, 1530 + far), rng.uniform(250 - 2 * far, 260)
             gap = max(-300 - x, x - 1530, -1560 - y)  # distance from the building
-            if near < gap < far and (not behind or -1560 - y > near):
+            clump = math.sin(x * 0.0071 + 1.3) + math.sin(x * 0.0173 + y * 0.004) * 0.7
+            if near < gap < far and (not behind or -1560 - y > near) and (not name.startswith("SM_shrub") or clump > rng.uniform(-0.5, 1.0)):
                 s = rng.uniform(lo, hi)
-                c.add_instance(unreal.Transform(V(x, y, -14 - sink * s), R(0, 0, rng.uniform(0, 360)), V(s, s, s * rng.uniform(0.85, 1.2))), True)
+                rise = 95 * min(1, max(0, (-1690 - y) / 400)) ** 1.5 if -2340 < y and -1200 < x < 2200 else 0  # they grow on the bank too
+                c.add_instance(unreal.Transform(V(x, y, rise - 14 - sink * s), R(0, 0, rng.uniform(0, 360)), V(s, s, s * rng.uniform(0.85, 1.2))), True)
                 n += 1
 
     for k in "abcd":
-        scatter(f"SM_shrub_02_{k}", "M_shrub_02", 60, 160, 1000, 0.6, 1.3, 8)
+        scatter(f"SM_shrub_02_{k}", "M_shrub_02", 110, 190, 1000, 0.5, 1.2, 8)
         scatter(f"SM_shrub_02_{k}", "M_shrub_02", 60, 700, 2200, 1.4, 2.8, 12, True)
         scatter(f"SM_fern_02_{k}", "M_fern_02", 60, 60, 1200, 0.9, 1.7, 2)
     scatter("SM_GrassPatch", "M_grass_bermuda_01", 1100, 10, 1700, 1.0, 1.9)
@@ -160,7 +166,7 @@ def light():
     for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_apply_physical_camera_exposure=False,
                      auto_exposure_min_brightness=6.6, auto_exposure_max_brightness=9.0, auto_exposure_bias=0.0, auto_exposure_speed_up=2.2, auto_exposure_speed_down=1.3,
                      auto_exposure_low_percent=20.0, auto_exposure_high_percent=88.0,
-                     motion_blur_amount=0.5, motion_blur_max=5.0, motion_blur_target_fps=30, depth_of_field_fstop=2.8, depth_of_field_focal_distance=300.0, bloom_intensity=0.30,
+                     motion_blur_amount=0.32, motion_blur_max=5.0, motion_blur_target_fps=30, depth_of_field_fstop=2.8, depth_of_field_focal_distance=300.0, bloom_intensity=0.30,
                      lumen_final_gather_quality=1.0, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.0, lumen_max_reflection_bounces=1).items():
         try:
             p.set_editor_property("override_" + k, True)

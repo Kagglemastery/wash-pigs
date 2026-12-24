@@ -267,7 +267,7 @@ wetcon = lerp(wetcon, float3(0.16, 0.15, 0.135), STEP(Texture2DSample(Noise, Noi
 float3 c = lerp(wetcon, sludge, cover * lerp(0.72, 0.96, thick));
 // Muddy water off the pigs: opaque brown where it gathers, thin and streaky at the edge.
 float run = STEP(w.b * 1.15 + (mid - 0.5) * 0.55 + (fine - 0.5) * 0.30, 0.10, 1.15);
-c = lerp(c, float3(0.025, 0.0160, 0.0090) * lerp(0.75, 1.2, fine), run * 0.88);
+c = lerp(c, float3(0.020, 0.0126, 0.0070) * lerp(0.75, 1.2, fine), run * 0.88);
 c = lerp(c, mudc * float3(0.62, 0.48, 0.30), crust);
 // Water stands in the hollows and lies thin and broken elsewhere.
 float pool = STEP(Texture2DSample(Noise, NoiseSampler, xy * 0.16 + 0.55).g, 0.40, 0.66);
@@ -275,7 +275,7 @@ float pool = STEP(Texture2DSample(Noise, NoiseSampler, xy * 0.16 + 0.55).g, 0.40
 float drained = (1 - pool) * STEP(broad * 0.55 + fine * 0.25 + grit * 0.20, 0.40, 0.90) * (1 - STEP(w.g, 0.1, 0.8));
 float dry = STEP(Bank * 0.9 + mid * 0.35 + broad * 0.25 - w.g, 0.80, 1.20);
 float r = (arm.g * 0.05 + 0.02) * lerp(1.2, 0.55, pool) + cover * lerp(0.0, 0.03, thick);
-r = lerp(r, lerp(0.12, 0.22, arm.g), drained * 0.8);
+r = lerp(r, lerp(0.05, 0.11, arm.g), drained * 0.7);
 r = lerp(r, 0.05, run * 0.7);
 r = lerp(r, 0.80, dry * (1 - run));
 c *= lerp(1.0, 1.45, dry * (1 - crust));
@@ -288,7 +288,7 @@ float2 n = (r1 * 1.0 + r2 * 0.5) * float2(0.25, 1.35) * Ripples * lerp(0.7, 1.15
 n *= 1 - max(0.55 * drained, 0.9 * dry);
 n += cn * lerp(0.08 + 0.12 * drained + 0.7 * dry, 0.02, pool) * (1 - cover) + mudn * cover * lerp(0.03, 0.09, thick) + mudn * crust;
 Normal = normalize(VN + float3(n.x, n.y, 0));
-Spec = 0.5;
+Spec = 1.0;
 return c;
 """
 
@@ -306,9 +306,9 @@ float blotch = Texture2DSample(Noise, NoiseSampler, UV * 0.55 + 0.4).r;
 float mid = Texture2DSample(Noise, NoiseSampler, UV * 1.3 + 0.15).g;
 float fine = Texture2DSample(Noise, NoiseSampler, UV * 5.1 + 0.2).b;
 // Damp climbs from the floor and runs down from splashes. Damp concrete is dark, the dry top is grey.
-float damp = STEP(streak * 0.45 + blotch * 0.60 + mid * 0.15 - z * 0.50, -0.14, 0.42);
+float damp = STEP(streak * 0.22 + blotch * 0.78 + mid * 0.20 - z * 0.50, -0.14, 0.42);
 float3 c = base * lerp(WallDry.rgb, WallDamp.rgb, damp) * lerp(0.86, 1.10, fine);
-float wetrun = damp * STEP(runs * 0.65 + mid * 0.45 - z * 0.35, 0.25, 0.85);
+float wetrun = damp * STEP(runs * 0.40 + mid * 0.70 - z * 0.35, 0.25, 0.85);
 c *= lerp(1.0, 0.60, wetrun);
 // Hooves and years have knocked the render off along the foot of the wall, down to sandy mortar.
 float low = blotch * 0.55 + mid * 0.45 + (fine - 0.5) * 0.22;
@@ -316,7 +316,7 @@ float flake = STEP(low - z * 1.35, 0.44, 0.48);
 float lip = STEP(low - z * 1.35, 0.395, 0.44) * (1 - flake);
 float3 mud = Texture2DSample(MudBC, MudBCSampler, UV * 1.7).rgb;
 float2 mudn = Texture2DSample(MudN, MudNSampler, UV * 1.7).xy * 2 - 1;
-c = lerp(c, dot(mud, 0.33) * float3(0.55, 0.42, 0.28), flake * 0.85) * (1 - 0.45 * lip);
+c = lerp(c, dot(mud, 0.33) * float3(0.36, 0.265, 0.17), flake * 0.8) * (1 - 0.45 * lip);
 // Mud thrown up by feet and by the hose: drops of every size, crowded near the floor, each run a little downwards.
 float up = saturate(1 - z / 0.95);
 float2 sp = UV * float2(1.0, 0.72);
@@ -356,7 +356,7 @@ return lerp(float3(0.045, 0.043, 0.042), scan * lerp(float3(0.22, 0.20, 0.19), f
 
 STRAW = """
 float v = frac(sin(dot(floor(Seed.xy * 0.37), float2(12.9898, 78.233))) * 43758.5453);
-float3 c = lerp(float3(0.145, 0.100, 0.046), float3(0.050, 0.031, 0.015), saturate(Shade.r * 0.75 + v * 0.35));
+float3 c = lerp(float3(0.070, 0.047, 0.022), float3(0.028, 0.018, 0.009), saturate(Shade.r * 0.75 + v * 0.35));
 c *= lerp(0.55, 1.05, UV.x);
 Rough = lerp(0.35, 0.8, Shade.r);
 return c;
@@ -367,7 +367,7 @@ float3 arm = Texture2DSample(ARM, ARMSampler, UV).rgb;
 float wet = STEP(Texture2DSample(Noise, NoiseSampler, World.xy * 0.004).g, 0.35, 0.65);
 Rough = lerp(arm.g, 0.24, wet * 0.8);
 Normal = normalize(float3((Texture2DSample(N, NSampler, UV).xy * 2 - 1) * 1.3, 1));
-return Texture2DSample(BC, BCSampler, UV).rgb * lerp(float3(0.62, 0.48, 0.33), float3(0.34, 0.26, 0.18), wet) * lerp(0.5, 1.0, arm.r);
+return Texture2DSample(BC, BCSampler, UV).rgb * lerp(float3(0.34, 0.26, 0.18), float3(0.16, 0.12, 0.080), wet) * lerp(0.5, 1.0, arm.r);
 """
 
 ROOF = """
@@ -520,11 +520,11 @@ def main():
     build("M_Floor", FLOOR, dict(UV=UV0, UVU=UV1, World=WORLD, VN=NORMAL, Time=TIME, Bank=[unreal.MaterialExpressionVertexColor, {"pin": "R"}],
                                  BC=tex("T_brushed_concrete_Diffuse"), ARM=tex("T_brushed_concrete_arm"), N=tex("T_brushed_concrete_nor_gl"),
                                  MudBC=tex("T_brown_mud_03_Diffuse"), MudN=tex("T_brown_mud_03_nor_gl"), Noise=noise, Ripple=ripple, Wash=("texparam", "T_Black"),
-                                 StartWash=0.38, Ripples=0.55, Dry=0.0, SludgeThin=(0.019, 0.0155, 0.0110, 1.0), SludgeThick=(0.040, 0.0315, 0.0205, 1.0)),
+                                 StartWash=0.38, Ripples=0.40, Dry=0.0, SludgeThin=(0.0070, 0.0058, 0.0044, 1.0), SludgeThick=(0.018, 0.0140, 0.0092, 1.0)),
           {**std, "Spec": ("SPECULAR", 1)}, tangent_space_normal=False, used_with_nanite=True)
     solid = dict(used_with_nanite=True)
     build("M_Wall", WALL, dict(UV=UV0, World=WORLD, VN=NORMAL, BC=tex("T_concrete_wall_006_Diffuse"), ARM=tex("T_concrete_wall_006_arm"), N=tex("T_concrete_wall_006_nor_gl"),
-                               MudBC=tex("T_brown_mud_02_Diffuse"), MudN=tex("T_brown_mud_02_nor_gl"), Noise=noise, WallDry=(0.27, 0.243, 0.213, 1.0), WallDamp=(0.105, 0.092, 0.077, 1.0)), std, **solid)
+                               MudBC=tex("T_brown_mud_02_Diffuse"), MudN=tex("T_brown_mud_02_nor_gl"), Noise=noise, WallDry=(0.205, 0.168, 0.130, 1.0), WallDamp=(0.062, 0.048, 0.035, 1.0)), std, **solid)
     build("M_Column", DRY, dict(UV=UV0, BC=tex("T_concrete_wall_007_Diffuse"), ARM=tex("T_concrete_wall_007_arm"), N=tex("T_concrete_wall_007_nor_gl"),
                                 Tone=(0.42, 0.37, 0.31, 1.0)), std, **solid)
     mr = {"Rough": ("ROUGHNESS", 1), "Metal": ("METALLIC", 1)}
@@ -542,14 +542,16 @@ def main():
           translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
     build("M_Sky", SKY, dict(World=WORLD, Sky=("cube", "HDR_green_sanctuary"), Turn=0.0, Light=3400.0), {}, "EMISSIVE_COLOR", shading_model=S.MSM_UNLIT, two_sided=True)
     for plant in ("shrub_02", "fern_02", "grass_bermuda_01", "weed_plant_02"):
-        build(f"M_{plant}", LEAF, dict(UV=UV0, World=WORLD, BC=tex(f"T_{plant}_BC"), N=tex(f"T_{plant}_N"), Tone=(1.15, 1.20, 0.80, 1.0)),
+        build(f"M_{plant}", LEAF, dict(UV=UV0, World=WORLD, BC=tex(f"T_{plant}_BC"), N=tex(f"T_{plant}_N"), Tone=(3.1, 3.2, 1.9, 1.0)),
               {**std, "Mask": ("OPACITY_MASK", 1), "Through": ("SUBSURFACE_COLOR", 3)}, blend_mode=B.BLEND_MASKED, shading_model=S.MSM_TWO_SIDED_FOLIAGE, two_sided=True,
               used_with_instanced_static_meshes=True, **solid)
+    build("M_Bank", DRY, dict(UV=UV0, BC=tex("T_brown_mud_02_Diffuse"), ARM=tex("T_brown_mud_02_arm"), N=tex("T_brown_mud_02_nor_gl"), Tone=(2.0, 1.55, 1.08, 1.0)), std, **solid)
+    build("M_Sack", DRY, dict(UV=UV0, BC=tex("T_concrete_wall_006_Diffuse"), ARM=tex("T_concrete_wall_006_arm"), N=tex("T_concrete_wall_006_nor_gl"), Tone=(2.3, 2.15, 1.95, 1.0)), std, two_sided=True, **solid)
     build("M_Ground", GROUND, dict(World=WORLD, Noise=noise, BC=tex("T_grass_ground_Diffuse"), BC2=tex("T_brown_mud_03_Diffuse"), Tone=(0.95, 0.76, 0.56, 1.0)), {"Rough": ("ROUGHNESS", 1)}, **solid)
     if FILTER in "M_Phone":
         shot = lambda i: [unreal.MaterialExpressionSceneTexture, {"scene_texture_id": getattr(unreal.SceneTextureId, f"PPI_POST_PROCESS_INPUT{i}"), "pin": "Color"}]
         build("M_Phone", PHONE, dict(UV=UV0, Shot0=shot(0), Shot1=shot(1), Eye=unreal.MaterialExpressionEyeAdaptation, Noise=noise, Grains=tex("T_Grain"),
-                                     Barrel=0.035, Fringe=0.9, Sharpen=0.35, Dirt=1.0, Vignette=0.30, White=(1.045, 1.0, 0.925, 1.0), Contrast=1.70, Saturation=1.22, Black=0.010, Grain=0.05),
+                                     Barrel=0.035, Fringe=0.9, Sharpen=0.35, Dirt=1.0, Vignette=0.30, White=(1.045, 1.0, 0.925, 1.0), Contrast=1.86, Saturation=1.22, Black=0.005, Grain=0.05),
               {}, "EMISSIVE_COLOR", material_domain=D.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER)
     print("FAILED", FAILED)
 
