@@ -73,10 +73,10 @@ void UWaterSpray::Emit(float DeltaTime, const FVector& Nozzle, const FVector& Di
 		// The jet is a bundle of ropes. Each one strays on its own and carries its own lumps and gaps.
 		const float Rope = Random.RandRange(0, 5) * 17.3f;
 		const FVector Stray(FMath::PerlinNoise1D(When * 13.f + Rope), FMath::PerlinNoise1D(When * 16.f + Rope + 5.f), FMath::PerlinNoise1D(When * 19.f + Rope + 9.f));
-		const FVector D = (FMath::Lerp(Direction, LastDirection, Back).GetSafeNormal() + Wander * 0.022f + Stray * 0.070f).GetSafeNormal();
+		const FVector D = (FMath::Lerp(Direction, LastDirection, Back).GetSafeNormal() + Wander * 0.022f + Stray * 0.042f).GetSafeNormal();
 		const float Pulse = 1.f + 0.05f * FMath::PerlinNoise1D((GetWorld()->GetTimeSeconds() - Back * DeltaTime) * 14.f);
 		FParcel P;
-		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (10.f + 150.f * FMath::Pow(Random.FRand(), 4.f));
+		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (15.f + 190.f * FMath::Cube(Random.FRand()));
 		P.Position = FMath::Lerp(Nozzle, LastNozzle, Back) + P.Velocity * Back * DeltaTime;
 		P.Age = Back * DeltaTime;
 		P.Life = 1.6f;
@@ -162,7 +162,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.RandRange(0, 3);
 		Add(P);
 	}
-	if (Random.FRand() < 0.16f)
+	if (Random.FRand() < 0.24f)
 	{
 		FParcel P;
 		P.Position = Hit.ImpactPoint + Normal * 8.f + Random.GetUnitVector() * 6.f;
@@ -171,7 +171,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Life = Random.FRandRange(0.8f, 2.6f);
 		P.Size = Random.FRandRange(6.f, 16.f);
 		P.Growth = Random.FRandRange(16.f, 60.f);
-		P.Opacity = 0.010f + 0.042f * FMath::Square(Random.FRand());
+		P.Opacity = 0.014f + 0.060f * FMath::Square(Random.FRand());
 		P.Drag = 2.4f;
 		P.Spin = Random.FRandRange(0.f, 6.28f);
 		P.Dirt = Dirt * 0.15f;
@@ -179,7 +179,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.FRand() < 0.4f ? Random.RandRange(0, 3) : Random.RandRange(4, 7);
 		if (P.Cell > 3)
 		{
-			P.Opacity = Random.FRandRange(0.04f, 0.13f);
+			P.Opacity = Random.FRandRange(0.07f, 0.24f);
 			P.Life *= 0.5f;
 			P.Size = Random.FRandRange(4.f, 9.f);
 			P.Growth = Random.FRandRange(8.f, 22.f);
@@ -300,15 +300,15 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 				Hits.Emplace(Hit, P);
 				bDead = true;
 			}
-			else if (Random.FRand() < DeltaTime * 0.55f * FMath::Clamp(P.Age * 3.f, 0.f, 1.f))
+			else if (Random.FRand() < DeltaTime * 1.5f * FMath::Clamp(P.Age * 3.f, 0.f, 1.f))
 			{
 				// The jet frays into hanging mist.
 				P.Kind = Mist;
 				P.Life = P.Age + Random.FRandRange(0.6f, 2.0f);
 				P.Velocity *= 0.35f;
 				P.Drag = 2.6f;
-				P.Opacity = 0.04f;
-				P.Growth = 34.f;
+				P.Opacity = 0.05f;
+				P.Growth = 48.f;
 				P.Spin = Random.FRandRange(0.f, 6.28f);
 			}
 		}
@@ -420,12 +420,12 @@ void UWaterSpray::Draw(const FVector& Eye)
 		{
 			Along = Seen > 1.f ? Along / Seen : FVector::CrossProduct(ToEye, FVector::RightVector).GetSafeNormal();
 			Side = FVector::CrossProduct(ToEye, Along);
-			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : P.Dirt > 0.99f ? 0.08f : 0.14f + 0.20f * FMath::Frac(P.Life * 97.f));
+			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : P.Dirt > 0.99f ? 0.08f : 0.16f + 0.55f * FMath::Frac(P.Life * 97.f));
 			Alpha *= FMath::Clamp((P.Life - P.Age) / (P.Life * 0.4f), 0.f, 1.f);
 			if (P.Kind == Jet)
 			{
-				Length = FMath::Max(Length, Width * 3.f);
-				Alpha *= FMath::Lerp(1.f, 0.4f, FMath::Clamp((P.Age - 0.25f) * 2.f, 0.f, 1.f)) * FMath::Lerp(1.f, P.Spin, FMath::Clamp(P.Age * 16.f, 0.f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
+				Length = FMath::Max(Length, Width * 2.2f);
+				Alpha *= FMath::Lerp(1.f, 0.20f, FMath::Clamp((P.Age - 0.16f) * 3.f, 0.f, 1.f)) * FMath::Lerp(1.f, P.Spin, FMath::Clamp(P.Age * 16.f, 0.f, 1.f) * FMath::Clamp(1.2f - P.Age * 2.6f, 0.15f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
 			}
 		}
 		else if (P.Kind == Burst)

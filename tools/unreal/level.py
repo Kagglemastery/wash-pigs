@@ -128,8 +128,10 @@ def outside():
     def scatter(name, material, count, near, far, lo, hi, sink=0.0, behind=False):
         """Instances in a ring outside the building, thickest behind the pens where the player looks."""
         c = instances(f"/Game/Plants/{name}", material, f"Plants_{name}", "Outside")
-        n = 0
+        n = tries = 0
         while n < count:
+            tries += 1
+            assert tries < 400 * count, f"{name}: nothing fits between {near} and {far}"
             x, y = rng.uniform(-300 - far, 1530 + far), rng.uniform(250 - 2 * far, 260)
             gap = max(-300 - x, x - 1530, -1560 - y)  # distance from the building
             clump = math.sin(x * 0.0071 + 1.3) + math.sin(x * 0.0173 + y * 0.004) * 0.7
@@ -143,6 +145,11 @@ def outside():
         scatter(f"SM_shrub_02_{k}", "M_shrub_02", 110, 190, 1000, 0.5, 1.2, 8)
         scatter(f"SM_shrub_02_{k}", "M_shrub_02", 60, 700, 2200, 2.2, 4.4, 12, True)
         scatter(f"SM_fern_02_{k}", "M_fern_02", 60, 60, 1200, 0.9, 1.7, 2)
+    # Broad-leaved bushes in front of the fine scrub.
+    for k in "abcd":
+        scatter(f"SM_fern_02_{k}", "M_fern_02", 12, 190, 1300, 1.8, 3.2, 3, True)
+    for k in "abcde":
+        scatter(f"SM_weed_plant_02_{k}", "M_weed_plant_02", 40, 170, 1250, 3.0, 5.5, 2, True)
     scatter("SM_GrassPatch", "M_grass_bermuda_01", 1100, 10, 1700, 1.0, 1.9)
 
 
@@ -158,7 +165,7 @@ def light():
     s.set_editor_property("light_color", unreal.Color(r=250, g=250, b=252, a=255))  # phone white balance
     fog = spawn(unreal.ExponentialHeightFog, (300, -450, 0), label="Haze", folder="Light").component
     # Sunlit haze outside, and the veil a phone lens lays over a bright background. It starts beyond the pen.
-    for k, v in dict(fog_density=0.05, fog_height_falloff=0.02, start_distance=1150.0, fog_max_opacity=0.14, fog_inscattering_luminance=unreal.LinearColor(260, 262, 235, 1)).items():
+    for k, v in dict(fog_density=0.05, fog_height_falloff=0.02, start_distance=1150.0, fog_max_opacity=0.03, fog_inscattering_luminance=unreal.LinearColor(260, 262, 235, 1)).items():
         fog.set_editor_property(k, v)
     fog.set_editor_property("enable_volumetric_fog", False)
     pp = spawn(unreal.PostProcessVolume, label="Phone", folder="Light")
@@ -169,7 +176,7 @@ def light():
     for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_apply_physical_camera_exposure=False,
                      auto_exposure_min_brightness=6.6, auto_exposure_max_brightness=9.0, auto_exposure_bias=0.0, auto_exposure_speed_up=2.2, auto_exposure_speed_down=1.3,
                      auto_exposure_low_percent=20.0, auto_exposure_high_percent=88.0,
-                     motion_blur_amount=0.32, motion_blur_max=5.0, motion_blur_target_fps=30, depth_of_field_fstop=2.8, depth_of_field_focal_distance=300.0, bloom_intensity=0.30,
+                     motion_blur_amount=0.32, motion_blur_max=5.0, motion_blur_target_fps=30, depth_of_field_fstop=11.0, depth_of_field_focal_distance=300.0, bloom_intensity=0.30,
                      lumen_final_gather_quality=1.0, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.0, lumen_max_reflection_bounces=1).items():
         try:
             p.set_editor_property("override_" + k, True)
