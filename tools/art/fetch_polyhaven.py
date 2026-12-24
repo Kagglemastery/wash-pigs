@@ -3,9 +3,10 @@ import hashlib, json, pathlib, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "SourceArt" / "textures"
-TEXTURES = ["brushed_concrete", "dirty_concrete", "brown_mud_03", "concrete_wall_007"]
+TEXTURES = ["brushed_concrete", "dirty_concrete", "brown_mud_03", "concrete_wall_007", "grass_ground"]
 MAPS = ["Diffuse", "nor_gl", "arm", "Displacement"]
 HDRIS = ["hausdorf_meadow", "green_sanctuary"]  # sky light, backdrop
+MODELS = ["shrub_02", "fern_02", "grass_bermuda_01", "weed_plant_02"]  # view outside the pen
 HEADERS = {"User-Agent": "asset-fetch/1.0"}
 
 
@@ -19,6 +20,7 @@ def fetch(job):
         data = get(info["url"])
         if hashlib.md5(data).hexdigest() != info["md5"]:
             raise RuntimeError(f"checksum mismatch: {path.name}")
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     return f"{path.name} {info['size'] / 1e6:.1f} MB"
 
@@ -32,6 +34,14 @@ def main():
     for name in HDRIS:
         files = json.loads(get(f"https://api.polyhaven.com/files/{name}"))
         jobs.append((OUT / f"{name}.hdr", files["hdri"]["4k"]["hdr"]))
+    for name in MODELS:
+        files = json.loads(get(f"https://api.polyhaven.com/files/{name}"))
+        g = files["gltf"]["2k"]["gltf"]
+        folder = OUT.parent / "foliage" / name
+        jobs.append((folder / f"{name}.gltf", g))
+        jobs += [(folder / rel, info) for rel, info in g["include"].items()]
+        alpha = next(k for k in files if k.lower().endswith("alpha"))
+        jobs.append((folder / "alpha.png", files[alpha]["2k"]["png"]))
     with ThreadPoolExecutor(6) as pool:
         for line in pool.map(fetch, jobs):
             print(line)

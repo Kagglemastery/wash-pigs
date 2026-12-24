@@ -1,0 +1,339 @@
+#include "WaterSpray.h"
+
+#include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
+#include "Pen.h"
+#include "Pig.h"
+
+namespace
+{
+	constexpr int32 MaxParcels = 6500;
+	constexpr float JetSpeed = 1450.f;		// cm/s
+	constexpr float JetRate = 1200.f;		// parcels per second
+	constexpr float Shutter = 1.f / 75.f;	// seconds of motion each sprite shows
+}
+
+UWaterSpray::UWaterSpray(const FObjectInitializer& Initializer)
+	: Super(Initializer)
+{
+	SetUsingAbsoluteLocation(true);
+	SetUsingAbsoluteRotation(true);
+	SetUsingAbsoluteScale(true);
+	SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CastShadow = false;
+	bUseAsyncCooking = true;
+	bAffectDistanceFieldLighting = false;
+	bVisibleInRayTracing = false;
+}
+
+void UWaterSpray::BeginPlay()
+{
+	Super::BeginPlay();
+	Random.Initialize(11);
+	const int32 Num = MaxParcels * 4;
+	V.Init(FVector::ZeroVector, Num);
+	N.Init(FVector::UpVector, Num);
+	UV.Init(FVector2D::ZeroVector, Num);
+	C.Init(FColor(0, 0, 0, 0), Num);
+	T.Init(FProcMeshTangent(1, 0, 0), Num);
+	TArray<int32> Index;
+	Index.Reserve(MaxParcels * 6);
+	for (int32 i = 0; i < MaxParcels; ++i)
+	{
+		for (const int32 k : { 0, 1, 2, 0, 2, 3 })
+		{
+			Index.Add(i * 4 + k);
+		}
+	}
+	CreateMeshSection(0, V, Index, N, UV, C, T, false);
+	SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Spray")));
+	SetBoundsScale(1.f);
+}
+
+void UWaterSpray::Add(const FParcel& P)
+{
+	if (Parcels.Num() < MaxParcels)
+	{
+		Parcels.Add(P);
+	}
+}
+
+void UWaterSpray::Emit(float DeltaTime, const FVector& Nozzle, const FVector& Direction)
+{
+	Debt += JetRate * DeltaTime;
+	const int32 Num = FMath::FloorToInt(Debt);
+	Debt -= Num;
+	for (int32 i = 0; i < Num; ++i)
+	{
+		const float Back = (i + Random.FRand()) / Num;	// 0 is now, 1 is the last frame
+		const FVector D = FMath::Lerp(Direction, LastDirection, Back).GetSafeNormal();
+		const float Pulse = 1.f + 0.05f * FMath::PerlinNoise1D((GetWorld()->GetTimeSeconds() - Back * DeltaTime) * 14.f);
+		FParcel P;
+		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * Random.FRandRange(3.f, 34.f);
+		P.Position = FMath::Lerp(Nozzle, LastNozzle, Back) + P.Velocity * Back * DeltaTime;
+		P.Age = Back * DeltaTime;
+		P.Life = 1.6f;
+		P.Size = Random.FRandRange(0.9f, 1.7f);
+		P.Growth = Random.FRandRange(9.f, 34.f);
+		// The pump delivers the water in uneven lumps, which show as the jet breaks up.
+		const float When = (GetWorld()->GetTimeSeconds() - Back * DeltaTime) * 38.f;
+		P.Opacity = 0.42f * FMath::Clamp(0.85f + 1.1f * FMath::PerlinNoise1D(When) + 0.5f * FMath::PerlinNoise1D(When * 2.7f + 9.f), 0.2f, 1.5f);
+		P.Drag = Random.FRandRange(0.25f, 0.6f);
+		P.Spin = 0.f;
+		P.Dirt = 0.f;
+		P.Kind = Jet;
+		P.Cell = Random.RandRange(0, 3);
+		if (Random.FRand() < 0.09f)
+		{
+			// Loose drops torn off the jet.
+			P.Kind = Drops;
+			P.Velocity += Random.GetUnitVector() * Random.FRandRange(20.f, 110.f);
+			P.Size = Random.FRandRange(3.f, 7.f);
+			P.Growth = 16.f;
+			P.Opacity = 0.55f;
+			P.Drag = 0.9f;
+		}
+		Add(P);
+	}
+}
+
+void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float Dirt, float Scale)
+{
+	const FVector Normal = Hit.ImpactNormal, In = Velocity.GetSafeNormal();
+	const FVector Slide = FVector::VectorPlaneProject(In, Normal);
+	const FVector Bounce = (Slide * 0.75f + Normal * 0.55f).GetSafeNormal();
+	const float Speed = Velocity.Size();
+	const int32 Num = Random.FRand() < Scale * 1.5f - 1.f ? 2 : 1;
+	for (int32 i = 0; i < Num; ++i)
+	{
+		FParcel P;
+		P.Position = Hit.ImpactPoint + Normal * 1.5f;
+		// A sheet that fans out along the surface with some drops thrown clear.
+		const FVector Fan = FVector::VectorPlaneProject(Random.GetUnitVector(), Normal).GetSafeNormal();
+		P.Velocity = (Bounce + Fan * Random.FRandRange(0.2f, 1.1f) + Normal * Random.FRandRange(0.f, 0.7f)).GetSafeNormal() * Speed * Random.FRandRange(0.10f, 0.42f);
+		P.Age = 0.f;
+		P.Life = Random.FRandRange(0.25f, 0.75f);
+		P.Size = Random.FRandRange(2.5f, 7.f);
+		P.Growth = Random.FRandRange(10.f, 40.f);
+		P.Opacity = Random.FRandRange(0.16f, 0.5f);
+		P.Drag = 1.8f;
+		P.Spin = 0.f;
+		P.Dirt = Dirt * Random.FRandRange(0.3f, 1.f);
+		P.Kind = Drops;
+		P.Cell = Random.RandRange(0, 3);
+		Add(P);
+	}
+	if (Random.FRand() < 0.34f)
+	{
+		FParcel P;
+		P.Position = Hit.ImpactPoint + Normal * 3.f;
+		P.Velocity = Bounce * Speed * Random.FRandRange(0.04f, 0.15f);
+		P.Age = 0.f;
+		P.Life = Random.FRandRange(0.08f, 0.19f);
+		P.Size = Random.FRandRange(5.f, 11.f);
+		P.Growth = Random.FRandRange(40.f, 105.f);
+		P.Opacity = 0.26f;
+		P.Drag = 3.f;
+		P.Spin = Random.FRandRange(0.f, 6.28f);
+		P.Dirt = Dirt * 0.5f;
+		P.Kind = Burst;
+		P.Cell = Random.RandRange(0, 3);
+		Add(P);
+	}
+	if (Random.FRand() < 0.13f)
+	{
+		FParcel P;
+		P.Position = Hit.ImpactPoint + Normal * 8.f + Random.GetUnitVector() * 6.f;
+		P.Velocity = Bounce * Random.FRandRange(40.f, 190.f) + FVector(0, 0, Random.FRandRange(5.f, 45.f));
+		P.Age = 0.f;
+		P.Life = Random.FRandRange(0.8f, 2.6f);
+		P.Size = Random.FRandRange(9.f, 18.f);
+		P.Growth = Random.FRandRange(18.f, 42.f);
+		P.Opacity = Random.FRandRange(0.012f, 0.036f);
+		P.Drag = 2.4f;
+		P.Spin = Random.FRandRange(0.f, 6.28f);
+		P.Dirt = Dirt * 0.15f;
+		P.Kind = Mist;
+		P.Cell = Random.RandRange(0, 3);
+		Add(P);
+	}
+}
+
+void UWaterSpray::Shed(const FVector& Center, const FVector& Extent, float Amount)
+{
+	const int32 Num = FMath::RoundToInt(Amount * 14.f);
+	for (int32 i = 0; i < Num; ++i)
+	{
+		FParcel P;
+		const FVector Out = (Random.GetUnitVector() + FVector(0, 0, 0.4f)).GetSafeNormal();
+		P.Position = Center + Out * Extent * 0.8f;
+		P.Velocity = Out * Random.FRandRange(80.f, 330.f);
+		P.Age = 0.f;
+		P.Life = Random.FRandRange(0.3f, 0.7f);
+		P.Size = Random.FRandRange(4.f, 10.f);
+		P.Growth = 22.f;
+		P.Opacity = 0.7f;
+		P.Drag = 1.2f;
+		P.Spin = 0.f;
+		P.Dirt = 0.25f;
+		P.Kind = Drops;
+		P.Cell = Random.RandRange(0, 3);
+		Add(P);
+	}
+}
+
+void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, const FVector& Direction, const FVector& Eye)
+{
+	HitStrength = 0.f;
+	if (DeltaTime <= 0.f)
+	{
+		return;
+	}
+	// Existing water first, so new water is not moved twice.
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(Water), false, GetOwner());
+	Query.bReturnPhysicalMaterial = false;
+	FVector Landed = FVector::ZeroVector;
+	TArray<TPair<FHitResult, FParcel>> Hits;
+	for (int32 i = Parcels.Num() - 1; i >= 0; --i)
+	{
+		FParcel& P = Parcels[i];
+		P.Age += DeltaTime;
+		const FVector From = P.Position;
+		const float Air = P.Kind == Jet ? P.Drag * FMath::Clamp(P.Age * 3.f, 0.f, 1.6f) : P.Drag;
+		P.Velocity *= FMath::Exp(-Air * DeltaTime);
+		P.Velocity.Z -= (P.Kind == Mist ? 26.f : 981.f) * DeltaTime;
+		P.Position += P.Velocity * DeltaTime;
+		P.Size += P.Growth * DeltaTime;
+		bool bDead = P.Age > P.Life || P.Position.Z < -30.f;
+		if (!bDead && P.Kind == Jet)
+		{
+			FHitResult Hit;
+			if (GetWorld()->LineTraceSingleByChannel(Hit, From, P.Position, ECC_Visibility, Query))
+			{
+				Hits.Emplace(Hit, P);
+				bDead = true;
+			}
+			else if (Random.FRand() < DeltaTime * 0.55f * FMath::Clamp(P.Age * 3.f, 0.f, 1.f))
+			{
+				// The jet frays into hanging mist.
+				P.Kind = Mist;
+				P.Life = P.Age + Random.FRandRange(0.6f, 2.0f);
+				P.Velocity *= 0.35f;
+				P.Drag = 2.6f;
+				P.Opacity = 0.04f;
+				P.Growth = 34.f;
+				P.Spin = Random.FRandRange(0.f, 6.28f);
+			}
+		}
+		else if (!bDead && P.Kind == Drops && P.Position.Z < 1.f)
+		{
+			bDead = true;
+		}
+		if (bDead)
+		{
+			Parcels.RemoveAtSwap(i, EAllowShrinking::No);
+		}
+	}
+	for (const TPair<FHitResult, FParcel>& H : Hits)
+	{
+		const FHitResult& Hit = H.Key;
+		const float Amount = 1.f / JetRate;
+		float Dirt = 0.f;
+		if (APig* Pig = Cast<APig>(Hit.GetActor()))
+		{
+			Dirt = Pig->GetDirtAt(Hit);
+			Pig->OnWater(Hit, H.Value.Velocity.GetSafeNormal(), Amount * 1.25f);
+			bHitPig = true;
+		}
+		else if (APen* Pen = Cast<APen>(Hit.GetActor()))
+		{
+			Dirt = 0.6f * Pen->OnWater(Hit, H.Value.Velocity, Amount * 1.25f);
+			bHitPig = false;
+		}
+		Splash(Hit, H.Value.Velocity, Dirt, 1.f);
+		Landed += Hit.ImpactPoint;
+	}
+	if (Hits.Num())
+	{
+		HitPoint = Landed / Hits.Num();
+		HitStrength = FMath::Min(1.f, Hits.Num() * 1.2f / (JetRate * DeltaTime));
+	}
+
+	if (!bWasOn || FVector::Dist(LastNozzle, Nozzle) > 100.f)
+	{
+		LastNozzle = Nozzle;
+		LastDirection = Direction;
+	}
+	if (bOn)
+	{
+		Emit(DeltaTime, Nozzle, Direction);
+	}
+	bWasOn = bOn;
+	LastNozzle = Nozzle;
+	LastDirection = Direction;
+	Draw(Eye);
+}
+
+void UWaterSpray::Draw(const FVector& Eye)
+{
+	const int32 Num = Parcels.Num();
+	for (int32 i = 0; i < Num; ++i)
+	{
+		const FParcel& P = Parcels[i];
+		const FVector ToEye = (Eye - P.Position).GetSafeNormal();
+		FVector Along = FVector::VectorPlaneProject(P.Velocity, ToEye);
+		const float Seen = Along.Size();
+		float Length = P.Size, Width = P.Size;
+		FVector Side;
+		// Things right in front of the lens would cover the view.
+		const float Near = FMath::Clamp((FVector::Dist(Eye, P.Position) - (P.Kind == Jet ? 14.f : P.Kind == Drops ? 50.f : 80.f)) / (P.Kind == Jet ? 30.f : P.Kind == Drops ? 90.f : 200.f), 0.f, 1.f);
+		float Alpha = P.Opacity * Near;
+		if (P.Kind == Jet || P.Kind == Drops)
+		{
+			Along = Seen > 1.f ? Along / Seen : FVector::CrossProduct(ToEye, FVector::RightVector).GetSafeNormal();
+			Side = FVector::CrossProduct(ToEye, Along);
+			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : 0.4f);
+			Alpha *= FMath::Clamp((P.Life - P.Age) / (P.Life * 0.4f), 0.f, 1.f);
+			if (P.Kind == Jet)
+			{
+				Length = FMath::Max(Length, Width * 1.7f);
+				Alpha *= FMath::Lerp(1.f, 0.26f, FMath::Clamp(P.Age / 0.6f, 0.f, 1.f));
+			}
+		}
+		else
+		{
+			const FVector X = FVector::CrossProduct(FVector::UpVector, ToEye).GetSafeNormal(), Y = FVector::CrossProduct(ToEye, X);
+			const float S = FMath::Sin(P.Spin), K = FMath::Cos(P.Spin);
+			Along = X * K + Y * S;
+			Side = Y * K - X * S;
+			const float Left = 1.f - P.Age / P.Life;
+			Alpha *= P.Kind == Mist ? FMath::Min(1.f, P.Age * 6.f + 0.2f) * FMath::Min(1.f, Left * 1.8f) : FMath::Square(Left);
+		}
+		const FVector A = Along * Length, B = Side * Width;
+		const int32 k = i * 4;
+		V[k] = P.Position - A - B;
+		V[k + 1] = P.Position + A - B;
+		V[k + 2] = P.Position + A + B;
+		V[k + 3] = P.Position - A + B;
+		const double U0 = P.Cell * 0.25, V0 = int32(P.Kind) * 0.25;
+		UV[k] = FVector2D(U0, V0);
+		UV[k + 1] = FVector2D(U0 + 0.25, V0);
+		UV[k + 2] = FVector2D(U0 + 0.25, V0 + 0.25);
+		UV[k + 3] = FVector2D(U0, V0 + 0.25);
+		const FColor Color(uint8(P.Dirt * 255.f), uint8(int32(P.Kind) * 80), uint8(FMath::Clamp(P.Size * 4.f, 0.f, 255.f)), uint8(FMath::Clamp(Alpha, 0.f, 1.f) * 255.f));
+		for (int32 j = 0; j < 4; ++j)
+		{
+			C[k + j] = Color;
+			N[k + j] = ToEye;
+		}
+	}
+	// Collapse the unused sprites.
+	int32& LastNum = Drawn;
+	for (int32 i = Num * 4; i < FMath::Max(LastNum, Num) * 4; ++i)
+	{
+		V[i] = Num ? V[0] : FVector::ZeroVector;
+		C[i].A = 0;
+	}
+	LastNum = Num;
+	UpdateMeshSection(0, V, N, UV, C, T);
+}

@@ -1,0 +1,155 @@
+"""Build the playable level /Game/Maps/Pen. Run with: python tools/unreal/ue.py script level.py after import_assets.py and materials.py."""
+import math
+import random
+import unreal
+
+LIB = unreal.EditorAssetLibrary
+ACTORS = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+V, R = unreal.Vector, unreal.Rotator
+MAP = "/Game/Maps/Pen"
+rng = random.Random(5)
+mat = lambda n: LIB.load_asset(f"/Game/Materials/{n}")
+
+# x, y (cm in the pen, y counts away from the player), heading (0 looks along the pen, 90 right), size, start wash, patchiness, tint
+HERD = [
+    (150, 205, 100, 1.12, 0.05, 0.35, 0.4), (330, 190, 165, 1.16, 0.95, 0.30, 0.9), (470, 270, -20, 1.10, 0.30, 0.55, -0.2),
+    (255, 330, 60, 1.14, 0.85, 0.40, -0.5), (400, 400, 110, 1.13, 0.10, 0.30, 0.3), (120, 395, 10, 1.08, 0.00, 0.20, 0.2),
+    (520, 470, 185, 1.15, 0.55, 0.60, -0.4), (250, 500, 95, 1.09, 0.02, 0.25, 0.5), (390, 560, 70, 1.12, 0.75, 0.50, -0.6),
+    (110, 590, 150, 1.10, 0.10, 0.30, 0.1), (500, 640, 120, 1.07, 0.00, 0.25, 0.4), (270, 680, 80, 1.12, 0.35, 0.60, -0.1),
+    (400, 750, 95, 1.10, 0.05, 0.30, 0.3), (140, 770, 60, 1.11, 0.65, 0.50, -0.3), (520, 810, -90, 1.08, 0.10, 0.30, 0.2),
+]
+NEXT = [(760, 700, 80, 0.6), (850, 610, 95, 0.4), (960, 760, -80, 0.2), (730, 500, 170, 0.7), (1080, 640, 40, 0.5), (900, 420, 110, 0.3), (1120, 820, -20, 0.6),
+        (200, 1110, 85, 0.3), (430, 1190, 100, 0.5), (820, 1080, -70, 0.2), (1040, 1180, 60, 0.6)]
+MATERIALS = {"SM_Pen_Floor": "M_Floor", "SM_Pen_Wall": "M_Wall", "SM_Column": "M_Column", "SM_Rail": "M_Iron", "SM_Roof": "M_Roof", "SM_Tarp": "M_Tarp"}
+
+
+def spawn(cls, loc=(0, 0, 0), rot=(0, 0, 0), label=None, folder=None):
+    a = ACTORS.spawn_actor_from_class(cls, V(*loc), R(pitch=rot[0], yaw=rot[1], roll=rot[2]))
+    if label:
+        a.set_actor_label(label)
+    if folder:
+        a.set_folder_path(folder)
+    return a
+
+
+def mesh(path, material, folder, loc=(0, 0, 0), yaw=0.0, scale=1.0, label=None):
+    a = spawn(unreal.StaticMeshActor, loc, (0, yaw, 0), label or path.split("/")[-1], folder)
+    c = a.static_mesh_component
+    c.set_static_mesh(LIB.load_asset(path))
+    for i in range(c.get_num_materials()):
+        c.set_material(i, mat(material))
+    a.set_actor_scale3d(V(scale, scale, scale))
+    return a
+
+
+def pen():
+    paths = [p.split(".")[0] for p in LIB.list_assets("/Game/Pen", recursive=False)]
+    for p in paths:
+        name = p.split("/")[-1]
+        m = next((v for k, v in MATERIALS.items() if name.startswith(k)), None)
+        if m and name != "SM_Pen_Floor":
+            mesh(p, m, "Pen")
+    hose = LIB.load_asset("/Game/Pen/SM_HoseNozzle")
+    for i, s in enumerate(hose.static_materials):
+        slot = str(s.material_slot_name)
+        hose.set_material(i, mat(next((n for n in ("M_HosePVC", "M_PipeGrey", "M_ClampSteel") if n[2:] in slot), "M_ClampSteel")))
+    LIB.save_loaded_asset(hose)
+    floor = spawn(unreal.Pen, label="Floor", folder="Pen")
+    c = floor.get_component_by_class(unreal.StaticMeshComponent)
+    c.set_static_mesh(LIB.load_asset("/Game/Pen/SM_Pen_Floor"))
+    c.set_material(0, mat("M_Floor"))
+
+
+def pigs():
+    sk = LIB.load_asset("/Game/Pig/SK_Pig")
+
+    def one(x, y, heading, size, wash, patch, tint, wanders, label):
+        a = spawn(unreal.Pig, (x, -y, 0), (0, heading - 90, 0), label, "Pigs")
+        a.get_component_by_class(unreal.SkeletalMeshComponent).set_skinned_asset_and_update(sk)  # shows the pig in the editor
+        for k, v in dict(size=size, start_wash=wash, patchiness=patch, tint=tint, wanders=wanders).items():
+            a.set_editor_property(k, v)
+
+    for i, h in enumerate(HERD):
+        one(*h, True, f"Pig_{i:02d}")
+    for i, (x, y, h, w) in enumerate(NEXT):
+        one(x, y, h, rng.uniform(1.05, 1.16), w, 0.4, rng.uniform(-0.5, 0.6), False, f"Neighbour_{i:02d}")
+
+
+def outside():
+    dome = mesh("/Engine/BasicShapes/Sphere", "M_Sky", "Outside", (300, -450, 0), scale=400, label="SkyDome")
+    c = dome.static_mesh_component
+    c.set_editor_property("cast_shadow", False)
+    c.set_editor_property("visible_in_ray_tracing", False)
+    c.set_editor_property("affect_distance_field_lighting", False)
+    c.set_editor_property("affect_dynamic_indirect_lighting", False)
+    c.set_collision_profile_name("NoCollision")
+    ground = mesh("/Engine/BasicShapes/Plane", "M_Ground", "Outside", (600, -700, -14), scale=160, label="Ground")
+    ground.static_mesh_component.set_collision_profile_name("NoCollision")
+
+    def scatter(name, material, count, near, far, lo, hi, sink=0.0, behind=False):
+        """Instances in a ring outside the building, thickest behind the pens where the player looks."""
+        a = spawn(unreal.Actor, label=f"Plants_{name}", folder="Outside")
+        sub = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+        root = sub.k2_gather_subobject_data_for_instance(a)[0]
+        p = unreal.AddNewSubobjectParams(parent_handle=root, new_class=unreal.HierarchicalInstancedStaticMeshComponent)
+        h, _ = sub.add_new_subobject(p)
+        c = unreal.SubobjectDataBlueprintFunctionLibrary.get_associated_object(unreal.SubobjectDataBlueprintFunctionLibrary.get_data(h))
+        c.set_static_mesh(LIB.load_asset(f"/Game/Plants/{name}"))
+        c.set_material(0, mat(material))
+        c.set_collision_profile_name("NoCollision")
+        n = 0
+        while n < count:
+            x, y = rng.uniform(-300 - far, 1530 + far), rng.uniform(250 - 2 * far, 260)
+            gap = max(-300 - x, x - 1530, -1560 - y)  # distance from the building
+            if near < gap < far and (not behind or -1560 - y > near):
+                s = rng.uniform(lo, hi)
+                c.add_instance(unreal.Transform(V(x, y, -14 - sink * s), R(0, 0, rng.uniform(0, 360)), V(s, s, s * rng.uniform(0.85, 1.2))), True)
+                n += 1
+
+    for k in "abcd":
+        scatter(f"SM_shrub_02_{k}", "M_shrub_02", 60, 160, 1000, 0.6, 1.3, 8)
+        scatter(f"SM_shrub_02_{k}", "M_shrub_02", 60, 700, 2200, 1.4, 2.8, 12, True)
+        scatter(f"SM_fern_02_{k}", "M_fern_02", 60, 60, 1200, 0.9, 1.7, 2)
+    scatter("SM_GrassPatch", "M_grass_bermuda_01", 1100, 10, 1700, 1.0, 1.9)
+
+
+def light():
+    s = spawn(unreal.SkyLight, (300, -450, 500), label="SkyLight", folder="Light").light_component
+    s.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+    s.set_editor_property("source_type", unreal.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP)
+    s.set_editor_property("cubemap", LIB.load_asset("/Game/Textures/HDR_hausdorf_meadow"))
+    s.set_editor_property("source_cubemap_angle", 120.0)
+    s.set_editor_property("cubemap_resolution", 512)
+    s.set_editor_property("intensity", 3.0)
+    s.set_editor_property("lower_hemisphere_is_black", False)
+    fog = spawn(unreal.ExponentialHeightFog, (300, -450, 0), label="Haze", folder="Light").component
+    fog.set_editor_property("fog_density", 0.004)
+    fog.set_editor_property("enable_volumetric_fog", False)
+    pp = spawn(unreal.PostProcessVolume, label="Phone", folder="Light")
+    pp.set_editor_property("unbound", True)
+    p = pp.settings
+    for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=2.0,
+                     motion_blur_amount=0.5, motion_blur_max=4.0, bloom_intensity=0.35, vignette_intensity=0.18, film_grain_intensity=0.12, sharpen=0.4,
+                     lumen_final_gather_quality=1.5, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.5, lumen_max_reflection_bounces=1,
+                     color_saturation=unreal.Vector4(1.06, 1.06, 1.06, 1.0)).items():
+        try:
+            p.set_editor_property("override_" + k, True)
+            p.set_editor_property(k, v)
+        except Exception as e:
+            print("POST skipped", k, e)
+    pp.settings = p
+
+
+def main():
+    unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
+    pen()
+    pigs()
+    outside()
+    light()
+    spawn(unreal.PlayerStart, (285, -70, 100), (0, -80, 0), "PlayerStart")
+    world = unreal.EditorLevelLibrary.get_editor_world()
+    world.get_world_settings().set_editor_property("default_game_mode", unreal.WashGame)
+    print("SAVED", unreal.EditorLoadingAndSavingUtils.save_map(world, MAP), len(ACTORS.get_all_level_actors()))
+
+
+main()

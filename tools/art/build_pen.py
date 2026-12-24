@@ -325,15 +325,12 @@ def build():
     # Missing roof sheets make the narrow glare patches on the wet floor. The left eave is a blue tarp.
     roof = mat_roof()
     x0, x1, z = -1.6, 2 * W + 1.6, lambda x: 3.15 + 0.6 * (x + 1.6) / (2 * W + 3.2)
-    gaps = [(0.7, 2.1, 4.6, 8.6), (3.3, 4.7, 3.0, 7.0), (8.5, 9.4, 4.0, 7.5)]
+    gaps = [(0.7, 2.1, 4.6, 12.6), (3.3, 4.7, 3.0, 7.0), (3.3, 4.7, 8.4, 13.6), (8.5, 9.4, 4.0, 7.5)]
     cuts = sorted({x0, x1, *[v for g in gaps for v in g[:2]]})
     n = 0
     for a, b in zip(cuts, cuts[1:]):
-        spans = [(-2.5, L + 6.5)]
-        for g in gaps:
-            if g[0] <= a < g[1]:
-                spans = [(-2.5, g[2]), (g[3], L + 6.5)]
-        for y0, y1 in spans:
+        ends = [-2.5, *sorted(v for g in gaps if g[0] <= a < g[1] for v in g[2:]), L + 6.5]
+        for y0, y1 in zip(ends[::2], ends[1::2]):
             add(sheet_roof(f"SM_Roof_{n:02d}", a, b, y0, y1, z(a), z(b)), roof)
             n += 1
     add(sheet_roof("SM_Tarp", -3.4, -1.55, 1.0, L + 1.0, 2.55, 3.16), mat_tarp())

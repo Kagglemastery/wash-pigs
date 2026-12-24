@@ -6,6 +6,7 @@ import argparse, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import bpy
 import numpy as np
+from mathutils import Matrix
 import pig_shape as P
 import rig_pig as R
 
@@ -17,6 +18,22 @@ def make():
     ob.data.materials.append(bpy.data.materials.new("M_Pig"))
     rig = R.build(ob, ear)
     return ob, rig, R.animate(rig)
+
+
+def to_centimeters(ob, rig, acts):
+    """Unreal wants bones in centimeters with no scale on the root, or its collision and physics tools break."""
+    big = Matrix.Scale(100, 4)
+    ob.data.transform(big)
+    rig.data.transform(big)
+    for act in acts:
+        for bag in (b for layer in act.layers for strip in layer.strips for b in strip.channelbags):
+            for c in bag.fcurves:
+                if c.data_path.endswith("location"):
+                    for k in c.keyframe_points:
+                        k.co.y *= 100
+                        k.handle_left.y *= 100
+                        k.handle_right.y *= 100
+    bpy.context.scene.unit_settings.scale_length = 0.01
 
 
 def main():
@@ -32,8 +49,10 @@ def main():
     if o.export:
         out = pathlib.Path(o.export).resolve()
         out.mkdir(parents=True, exist_ok=True)
-        common = dict(use_selection=True, apply_scale_options="FBX_SCALE_UNITS", add_leaf_bones=False, use_armature_deform_only=False,
+        common = dict(use_selection=True, apply_scale_options="FBX_SCALE_NONE", add_leaf_bones=False, use_armature_deform_only=False,
                       mesh_smooth_type="FACE", path_mode="STRIP", armature_nodetype="NULL")
+
+        to_centimeters(ob, rig, acts)
 
         def select(*obs):
             bpy.ops.object.select_all(action="DESELECT")

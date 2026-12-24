@@ -1,0 +1,65 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ProceduralMeshComponent.h"
+#include "WaterSpray.generated.h"
+
+/** Hose water. Parcels of water fly, slow down, break up, collide, splash and drift as mist.
+ *  Each is drawn as one camera-facing sprite stretched by its motion during the exposure. */
+UCLASS()
+class WASHPIGS_API UWaterSpray : public UProceduralMeshComponent
+{
+	GENERATED_BODY()
+
+public:
+	UWaterSpray(const FObjectInitializer& Initializer);
+
+	/** Moves the water one frame. The nozzle's last pose is kept, so a fast sweep bends the jet instead of breaking it. */
+	void Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, const FVector& Direction, const FVector& Eye);
+	/** A wet pig shaking itself. */
+	void Shed(const FVector& Center, const FVector& Extent, float Amount);
+	/** Where the jet lands this frame, for sound. Zero strength when it does not. */
+	FVector HitPoint = FVector::ZeroVector;
+	float HitStrength = 0.f;
+	bool bHitPig = false;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	enum EKind : uint8 { Jet, Mist, Burst, Drops };
+
+	struct FParcel
+	{
+		FVector Position;
+		FVector Velocity;
+		float Age;
+		float Life;
+		float Size;		// half width, cm
+		float Growth;	// cm per second
+		float Opacity;
+		float Drag;
+		float Spin;
+		float Dirt;
+		EKind Kind;
+		uint8 Cell;
+	};
+
+	void Emit(float DeltaTime, const FVector& Nozzle, const FVector& Direction);
+	void Splash(const FHitResult& Hit, const FVector& Velocity, float Dirt, float Scale);
+	void Add(const FParcel& P);
+	void Draw(const FVector& Eye);
+
+	TArray<FParcel> Parcels;
+	FRandomStream Random;
+	FVector LastNozzle = FVector::ZeroVector;
+	FVector LastDirection = FVector::ForwardVector;
+	bool bWasOn = false;
+	float Debt = 0.f;
+	int32 Drawn = 0;
+
+	TArray<FVector> V, N;
+	TArray<FVector2D> UV;
+	TArray<FColor> C;
+	TArray<FProcMeshTangent> T;
+};

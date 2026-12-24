@@ -1,0 +1,166 @@
+"""Textures the game needs besides the scans.
+
+blender -b --factory-startup -P tools/art/make_fx.py
+T_Pig_Pos.png   rest-pose position per texel (16 bit, 0..1 over the pig's bounds), so water can paint in 3D without seams
+T_Noise.png     tileable noise: R broad, G medium, B fine, each ranked to a uniform distribution
+T_Ripple_N.png  tileable normal map of wind and splash ripples on a thin film of water (DirectX)
+PigSamples.inl  C++ list of points spread over the skin, for measuring how clean a pig is
+T_Spray.png     4x4 sprites. Rows from the top: jet clumps, mist, splash bursts, droplet streaks. R opacity, G light and shade
+"""
+import pathlib
+import bpy
+import numpy as np
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+OUT = ROOT / "SourceArt/textures"
+rng = np.random.default_rng(7)
+
+
+def save(name, a, depth=8):
+    """a: HxWx3, row 0 at the top."""
+    h, w = a.shape[:2]
+    im = bpy.data.images.new(name, w, h, alpha=False, float_buffer=depth > 8)
+    im.colorspace_settings.name = "Non-Color"
+    px = np.ones((h, w, 4), "f")
+    px[..., :3] = np.clip(a, 0, 1)[::-1]
+    im.pixels.foreach_set(px.ravel())
+    s = bpy.context.scene
+    s.render.image_settings.file_format, s.render.image_settings.color_mode = "PNG", "RGB"
+    s.render.image_settings.color_depth = str(depth)
+    s.view_settings.view_transform = "Raw"
+    im.save_render(str(OUT / name), scene=s)
+    print("SAVED", name)
+
+
+def spectrum(n, power, lo=0, hi=1e9, stretch=(1, 1)):
+    f = np.fft.fftfreq(n) * n
+    r = np.hypot(f[None] * stretch[0], f[:, None] * stretch[1])
+    amp = np.where((r > lo) & (r < hi), np.maximum(r, 1e-6) ** -power, 0)
+    a = np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * amp).real
+    return (a - a.mean()) / a.std()
+
+
+def rank(a):
+    r = np.empty(a.size)
+    r[np.argsort(a, None)] = np.linspace(0, 1, a.size)
+    return r.reshape(a.shape)
+
+
+def pig_positions(size=1024):
+    bpy.ops.wm.open_mainfile(filepath=str(ROOT / "SourceArt/pig/pig.blend"))
+    me = bpy.data.objects["SK_Pig"].data
+    me.calc_loop_triangles()
+    co = np.array([v.co for v in me.vertices])
+    uv = np.array([d.uv for d in me.uv_layers[0].data])
+    lo, hi = co.min(0), co.max(0)
+    print("BOUNDS", lo.round(5).tolist(), hi.round(5).tolist())
+    # Area-weighted surface points in Unreal's axes and centimeters.
+    tri = co[np.array([t.vertices for t in me.loop_triangles])]
+    area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    u, v = rng.random((2, 420))
+    u, v = np.where(u + v > 1, 1 - u, u), np.where(u + v > 1, 1 - v, v)
+    t = tri[rng.choice(len(tri), 420, p=area / area.sum())]
+    q = (t[:, 0] + u[:, None] * (t[:, 1] - t[:, 0]) + v[:, None] * (t[:, 2] - t[:, 0])) * (100, -100, 100)
+    (ROOT / "Source/WashPigs/PigSamples.inl").write_text("".join(f"\t\t{{ {a:.1f}f, {b:.1f}f, {c:.1f}f }},\n" for a, b, c in q), newline="\n")
+    p = (co - lo) / (hi - lo)
+    out, hit = np.zeros((size, size, 3)), np.zeros((size, size), bool)
+    for t in me.loop_triangles:
+        q = uv[list(t.loops)] * size - 0.5
+        a, b = np.floor(q.min(0)).astype(int) - 1, np.ceil(q.max(0)).astype(int) + 1
+        x, y = np.meshgrid(np.arange(max(a[0], 0), min(b[0], size - 1) + 1), np.arange(max(a[1], 0), min(b[1], size - 1) + 1))
+        d = (q[1, 1] - q[2, 1]) * (q[0, 0] - q[2, 0]) + (q[2, 0] - q[1, 0]) * (q[0, 1] - q[2, 1])
+        if abs(d) < 1e-9 or not x.size:
+            continue
+        w0 = ((q[1, 1] - q[2, 1]) * (x - q[2, 0]) + (q[2, 0] - q[1, 0]) * (y - q[2, 1])) / d
+        w1 = ((q[2, 1] - q[0, 1]) * (x - q[2, 0]) + (q[0, 0] - q[2, 0]) * (y - q[2, 1])) / d
+        w2 = 1 - w0 - w1
+        m = (w0 > -0.35) & (w1 > -0.35) & (w2 > -0.35)
+        v = p[list(t.vertices)]
+        out[y[m], x[m]] = w0[m, None] * v[0] + w1[m, None] * v[1] + w2[m, None] * v[2]
+        hit[y[m], x[m]] = True
+    for _ in range(10):
+        s, n = np.zeros_like(out), np.zeros(hit.shape)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            h = np.roll(hit, (dy, dx), (0, 1))
+            s += np.roll(out, (dy, dx), (0, 1)) * h[..., None]
+            n += h
+        m = ~hit & (n > 0)
+        out[m] = s[m] / n[m, None]
+        hit |= m
+    save("T_Pig_Pos.png", out[::-1], 16)
+
+
+def ripples(n=1024):
+    h = spectrum(n, 1.0, 10, 90, (1.0, 0.55)) + 0.5 * spectrum(n, 0.6, 60, 260)
+    k = 1.0
+    dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2
+    nrm = np.stack([-dx * k, -dy * k, np.full_like(h, 1.0)], -1)
+    nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
+    save("T_Ripple_N.png", nrm * 0.5 + 0.5)
+
+
+def blur(a, sx, sy):
+    f = np.fft.fftfreq(a.shape[0])
+    g = np.exp(-2 * (np.pi ** 2) * ((f[None] * sx) ** 2 + (f[:, None] * sy) ** 2))
+    return np.fft.ifft2(np.fft.fft2(a) * g).real
+
+
+def drops(n, x, y, size, length, angle, level):
+    """Splat motion-streaked droplets."""
+    a = np.zeros((n, n))
+    for px, py, s, l, t, v in zip(x, y, size, length, angle, level):
+        for u in np.linspace(-0.5, 0.5, max(2, int(l * 1.5))):
+            cx, cy = px + np.cos(t) * l * u, py + np.sin(t) * l * u
+            r = int(s * 2.5) + 1
+            ix, iy = int(cx), int(cy)
+            if r < ix < n - r - 1 and r < iy < n - r - 1:
+                gx, gy = np.arange(ix - r, ix + r + 1), np.arange(iy - r, iy + r + 1)
+                k = np.exp(-((gx[None] - cx) ** 2 + (gy[:, None] - cy) ** 2) / (s * s)) * v
+                a[iy - r:iy + r + 1, ix - r:ix + r + 1] = np.maximum(a[iy - r:iy + r + 1, ix - r:ix + r + 1], k)
+    return a
+
+
+def spray(n=512):
+    c = (np.arange(n) + 0.5) / n * 2 - 1
+    x, y = np.meshgrid(c, c)
+    r = np.hypot(x, y)
+    fade = np.clip((1 - np.maximum(abs(x), abs(y))) / 0.10, 0, 1)
+    sheet = np.zeros((4 * n, 4 * n, 3))
+    for i in range(4):
+        # Jet clump: torn water moving along +x, soft at both ends, ragged at the sides.
+        torn = rank(spectrum(n, 1.5, 1, 200, (1.0, 0.35)))
+        fine = rank(spectrum(n, 0.9, 12, 256, (1.0, 0.3)))
+        edge = np.clip(1.15 - (abs(y) * 1.55 + 0.75 * (torn - 0.5)) - 0.55 * abs(x) ** 3, 0, 1)
+        q = (np.cos(np.clip(x, -1, 1) * np.pi / 2) ** 0.8) * np.clip(edge * 1.8, 0, 1) ** 1.2 * (0.55 + 0.45 * fine)
+        m = 420
+        px, py = rng.normal(0, 0.42, m), rng.normal(0, 0.36, m)
+        d = drops(n, (px + 1) * n / 2, (py + 1) * n / 2, rng.uniform(0.7, 1.5, m), rng.uniform(6, 24, m), rng.normal(0, 0.10, m), rng.uniform(0.3, 1, m))
+        cell = [np.maximum(q, d * 0.8), 0.45 + 0.55 * rank(blur(torn * 0.7 + fine * 0.5, 2, 2))]
+        rows = [cell]
+        # Mist: fine droplets too small to see, with soft billows.
+        b = rank(spectrum(n, 1.9, 1, 120))
+        g = rank(spectrum(n, 0.3, 40, 256))
+        rows.append([np.clip(1 - r, 0, 1) ** 1.3 * np.clip(b * 1.1 + 0.12, 0, 1) * (0.82 + 0.18 * g), 0.55 + 0.45 * b])
+        # Burst: rays of droplets leaving the centre with a dense torn core.
+        m = 1500
+        t, k = rng.uniform(0, 2 * np.pi, m), rng.beta(1.3, 2.4, m) * 0.95
+        lobes = 0.55 + 0.45 * np.interp(t, np.linspace(0, 2 * np.pi, 40), rng.uniform(0, 1, 40))
+        k = k * lobes
+        d = drops(n, (np.cos(t) * k + 1) * n / 2, (np.sin(t) * k + 1) * n / 2, rng.uniform(0.7, 2.1, m), 4 + 46 * k * rng.uniform(0.3, 1, m), t + rng.normal(0, 0.06, m), rng.uniform(0.25, 1, m))
+        core = np.clip(1 - r / 0.42, 0, 1) ** 1.6 * np.clip(rank(spectrum(n, 1.3, 2, 200)) * 1.5 - 0.2, 0, 1)
+        rows.append([np.maximum(d, core * 0.75), 0.6 + 0.4 * g])
+        # Loose droplets streaked along +x.
+        m = 130
+        d = drops(n, rng.normal(n / 2, n / 5.5, m), rng.normal(n / 2, n / 6, m), rng.gamma(2.0, 0.55, m) + 0.7, rng.uniform(6, 40, m), rng.normal(0, 0.16, m), rng.uniform(0.25, 1, m))
+        rows.append([d, np.full((n, n), 0.9)])
+        for j, (a, s) in enumerate(rows):
+            sheet[j * n:(j + 1) * n, i * n:(i + 1) * n, 0] = a * fade
+            sheet[j * n:(j + 1) * n, i * n:(i + 1) * n, 1] = s
+    save("T_Spray.png", sheet)
+
+
+save("T_Black.png", np.zeros((8, 8, 3)))  # stands in for the wash map until the game supplies one
+pig_positions()
+save("T_Noise.png", np.stack([rank(spectrum(1024, p, lo)) for p, lo in ((1.9, 1), (1.6, 4), (1.2, 16))], -1), 8)
+ripples()
+spray()
