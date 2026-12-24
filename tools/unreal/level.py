@@ -122,7 +122,7 @@ def light():
     s.set_editor_property("cubemap_resolution", 512)
     s.set_editor_property("intensity", 3.0)
     s.set_editor_property("lower_hemisphere_is_black", False)
-    s.set_editor_property("light_color", unreal.Color(r=243, g=249, b=255, a=255))  # phone white balance
+    s.set_editor_property("light_color", unreal.Color(r=250, g=250, b=252, a=255))  # phone white balance
     fog = spawn(unreal.ExponentialHeightFog, (300, -450, 0), label="Haze", folder="Light").component
     fog.set_editor_property("fog_density", 0.012)
     fog.set_editor_property("enable_volumetric_fog", False)

@@ -154,7 +154,7 @@ float wet = saturate(Wet + w.g * 0.5);
 float3 film = lerp(MudDark.rgb, MudTone.rgb, saturate(0.45 + 0.50 * (spots - 0.5) + 0.7 * (region - 0.5)));
 film *= lerp(1.0, 0.80, saturate(w.g)) * lerp(0.86, 1.12, m.g);
 float hairs = STEP(hair, 0.2, 0.8);
-float3 mud = film * lerp(0.62, 1.12, hairs);
+float3 mud = film * lerp(0.42, 1.18, hairs);
 // Pigs differ: some are pinker, some yellower.
 float3 skin = bc * lerp(float3(1.0, 1.0, 1.0), Tint > 0 ? float3(1.03, 1.02, 0.86) : float3(1.0, 0.94, 1.02), abs(Tint)) * SkinTone.rgb;
 // Clean pigs still carry brown on the legs and belly, old scratches and yellowish patches.
@@ -162,7 +162,7 @@ float low = RAMP(p.z, 2, 46, 0.85, 0.0);
 float old = STEP(Texture2DSample(Noise, NoiseSampler, q * 0.016 + Seed * 0.37).g, 0.50, 0.95) * 0.22 * saturate(1.3 - w.r * 0.2);
 float nick = STEP(Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.16, q.y * 0.035) + Seed * 0.11).b, 0.88, 0.97) * 0.25;
 // Brown water: a thin film with thicker threads, gone from where the jet itself has just been.
-float silt = saturate(w.b * 1.3) * lerp(0.35, 1.0, STEP(Texture2DSample(Noise, NoiseSampler, float2((p.y + p.x) * 0.06, p.z * 0.010)).g, 0.25, 0.75));
+float silt = saturate(w.b * 1.3) * lerp(0.45, 1.0, STEP(spots * 0.6 + dots * 0.4, 0.25, 0.70));
 // A little silt stays in the pores round the edge of a cleaned lane.
 float rim = tan_ * (1 - STEP(w.r, 0.5, 2.4)) * 0.70;
 float stain = saturate(max(low, old) * lerp(0.6, 1.2, dots) + nick + rim);
@@ -171,7 +171,7 @@ float flush = Texture2DSample(Noise, NoiseSampler, q * 0.013 + Seed * 0.41).r * 
 skin *= lerp(float3(1.06, 1.07, 1.04), float3(0.97, 0.86, 0.85), STEP(flush, 0.30, 0.85));
 float pore = Texture2DSample(Noise, NoiseSampler, q * 0.11).b;
 skin *= lerp(0.84, 1.06, pore);
-stain = saturate(stain + STEP(Texture2DSample(Noise, NoiseSampler, q * 0.036 + Seed * 0.77).b, 0.955, 0.99) * 0.75);
+stain = saturate(stain + STEP(Texture2DSample(Noise, NoiseSampler, q * 0.036 + Seed * 0.77).b + (region - 0.5) * 0.12, 0.965, 1.01) * 0.75);
 float3 stained = lerp(skin, lerp(skin, float3(0.235, 0.130, 0.066), 0.78), stain);
 stained = lerp(stained, film * float3(0.72, 0.56, 0.40), silt * 0.85);
 float3 c = lerp(stained, mud, cover * 0.96);
@@ -189,11 +189,11 @@ n += (bead * 0.42 + float2(0, hair - 0.5) * 0.55 * (1 - cover)) * wet - slope + 
 // Real hairs: x is a random shade, 0 on the skin, and y runs from root to tip. Muddy ones are dark and matted, washed ones pale.
 float strand = STEP(Hair.x, 0.02, 0.08);
 float3 muddy = lerp(film * 0.10, film * 1.1, pow(Hair.x, 4));
-float3 washed = skin * lerp(0.45, 1.25, Hair.x) + float3(0.05, 0.045, 0.035) * Hair.y;
+float3 washed = skin * lerp(0.45, 1.25, Hair.x) + float3(0.02, 0.018, 0.014) * Hair.y;
 c = lerp(c, lerp(washed, muddy, STEP(hold, 0.15, 0.75)), strand);
 n *= 1 - strand;
 Normal = normalize(float3(n, 1));
-float rs = orm.g * (1 - 0.80 * wet) * lerp(0.65, 1.75, hairs) * lerp(0.75, 1.25, spots);
+float rs = 0.72 * orm.g * (1 - 0.80 * wet) * lerp(0.65, 1.75, hairs) * lerp(0.75, 1.25, spots);
 float rm = lerp(0.78, 0.42, wet * wet) * RAMP(m.g, 0, 1, 1.1, 0.85);
 Rough = lerp(rs, rm, cover);
 Scatter = saturate((1 - cover) * SkinScatter);
@@ -271,10 +271,10 @@ float r = (arm.g * 0.05 + 0.02) * lerp(1.2, 0.55, pool) + cover * lerp(0.0, 0.03
 Rough = saturate(r + crust * 0.35 + Dry);
 float t = Time;
 // Ripples a few centimeters long. The bias keeps them from blurring into a mirror further away.
-float2 r1 = Texture2DSampleBias(Ripple, RippleSampler, xy * float2(0.17, 0.44) + float2(0.013, 0.021) * t, 0.0).xy * 2 - 1;
-float2 r2 = Texture2DSampleBias(Ripple, RippleSampler, xy * float2(0.37, 0.92) + float2(-0.031, 0.017) * t, 0.5).xy * 2 - 1;
-float2 n = (r1 * 0.95 + r2 * 0.55) * float2(0.4, 1.3) * Ripples * lerp(1.0, 0.75, pool);
-n += cn * lerp(0.09, 0.02, pool) * (1 - cover) + mudn * cover * lerp(0.03, 0.09, thick) + mudn * crust;
+float2 r1 = Texture2DSampleBias(Ripple, RippleSampler, (xy + 0.35 * float2(mid, broad)) * float2(0.29, 0.70) + float2(0.013, 0.021) * t, 0.0).xy * 2 - 1;
+float2 r2 = Texture2DSampleBias(Ripple, RippleSampler, float2(xy.x * 0.94 + xy.y * 0.34, xy.y * 0.94 - xy.x * 0.34) * float2(0.52, 1.15) + float2(-0.031, 0.017) * t, 0.5).xy * 2 - 1;
+float2 n = (r1 * 0.95 + r2 * 0.55) * float2(0.4, 1.3) * Ripples * lerp(0.45, 1.35, STEP(mid * 0.6 + broad * 0.4, 0.25, 0.75));
+n += cn * lerp(0.22, 0.04, pool) * (1 - cover) + mudn * cover * lerp(0.03, 0.09, thick) + mudn * crust;
 Normal = normalize(VN + float3(n.x, n.y, 0));
 Spec = 0.5;
 return c;
@@ -395,7 +395,7 @@ def main():
     std = {"Rough": ("ROUGHNESS", 1), "Normal": ("NORMAL", 3)}
     build("M_Pig", PIG, dict(UV=UV0, Hair=UV1, BC=tex("T_Pig_BC"), Mud=tex("T_Pig_Mud"), ORM=tex("T_Pig_ORM"), N=tex("T_Pig_N"), Pos=tex("T_Pig_Pos"), Wash=("texparam", "T_Black"),
                              Noise=noise, StartWash=0.0, Patchiness=0.3, Seed=0.0, Tint=0.0, Wet=0.80, NormalStrength=3.0, SkinScatter=0.65,
-                             MudTone=(0.150, 0.094, 0.046, 1.0), MudDark=(0.084, 0.050, 0.024, 1.0), SkinTone=(0.50, 0.69, 0.76, 1.0)),
+                             MudTone=(0.150, 0.088, 0.040, 1.0), MudDark=(0.080, 0.045, 0.020, 1.0), SkinTone=(0.50, 0.69, 0.76, 1.0)),
           {**std, "Scatter": ("OPACITY", 1), "Spec": ("SPECULAR", 1), "AO": ("AMBIENT_OCCLUSION", 1)},
           profile=profile() if FILTER in "M_Pig" else None, shift=(PIG_SHIFT, dict(UV=UV0, Pos=tex("T_Pig_Pos"), VN=NORMAL, Time=TIME, Flesh=(0.0, 0.0, 0.0, 0.0), DentAt=(0.0, 0.0, -1000.0, 0.0))), shading_model=S.MSM_SUBSURFACE_PROFILE, used_with_skeletal_mesh=True)
     add = dict(shading_model=S.MSM_UNLIT, blend_mode=B.BLEND_ADDITIVE)

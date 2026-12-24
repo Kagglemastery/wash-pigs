@@ -79,8 +79,8 @@ void UWaterSpray::Emit(float DeltaTime, const FVector& Nozzle, const FVector& Di
 		P.Size = Random.FRandRange(0.8f, 2.2f);
 		P.Growth = 8.f + 50.f * FMath::Square(Random.FRand());
 		// The pump delivers the water in uneven lumps, which show as the jet breaks up.
-		P.Opacity = 0.24f * (0.25f + 2.2f * FMath::Square(Random.FRand()));
-		const float Lump = FMath::Clamp(0.75f + 2.0f * FMath::PerlinNoise1D(When * 38.f) + 1.2f * FMath::PerlinNoise1D(When * 103.f + 9.f), 0.1f, 1.8f);
+		P.Opacity = 0.30f * (0.35f + 2.2f * FMath::Square(Random.FRand()));
+		const float Lump = FMath::Clamp(0.75f + 2.0f * FMath::PerlinNoise1D(When * 38.f) + 1.2f * FMath::PerlinNoise1D(When * 103.f + 9.f), 0.4f, 1.8f);
 		P.Drag = Random.FRandRange(0.25f, 0.6f);
 		P.Spin = Lump;	// sprites of the jet do not spin, so this holds how much water the lump has
 		P.Dirt = 0.f;

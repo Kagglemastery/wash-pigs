@@ -108,7 +108,7 @@ void FSkinFlow::Land(const FVector& P, const FVector& Direction, float Dirt, flo
 		R.V = Out * Random.FRandRange(60.f, 260.f);
 		R.Water = Random.FRandRange(0.5f, 1.f);
 		R.Silt = Dirt;
-		R.Radius = Random.FRandRange(1.1f, 2.6f);
+		R.Radius = FMath::Lerp(0.8f, 4.2f, FMath::Square(Random.FRand()));
 		R.Phase = Random.FRandRange(0.f, 100.f);
 		Rivulets.Add(R);
 	}
@@ -133,7 +133,7 @@ void FSkinFlow::Step(float DeltaTime, UWashPaint& Paint, FRandomStream& Random, 
 			// Gravity against the drag of the bristles. Clumps of hair push the water from side to side.
 			const FVector Across = FVector::CrossProduct(Normal, Down).GetSafeNormal();
 			R.Phase += H * 5.f;
-			R.V += (Down * 1300.f + Across * 420.f * FMath::PerlinNoise1D(R.Phase)) * H;
+			R.V += (Down * 1300.f + Across * 800.f * FMath::PerlinNoise1D(R.Phase)) * H;
 			R.V *= FMath::Exp(-(9.f + 5.f * R.Silt) * H);
 			R.V = FVector::VectorPlaneProject(R.V, Normal);
 			R.P += R.V * H;
