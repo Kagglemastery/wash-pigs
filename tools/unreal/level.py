@@ -176,7 +176,7 @@ def light():
     for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_apply_physical_camera_exposure=False,
                      auto_exposure_min_brightness=6.6, auto_exposure_max_brightness=9.0, auto_exposure_bias=0.0, auto_exposure_speed_up=2.2, auto_exposure_speed_down=1.3,
                      auto_exposure_low_percent=20.0, auto_exposure_high_percent=88.0,
-                     motion_blur_amount=0.32, motion_blur_max=5.0, motion_blur_target_fps=30, depth_of_field_fstop=11.0, depth_of_field_focal_distance=300.0, bloom_intensity=0.30,
+                     motion_blur_amount=0.24, motion_blur_max=5.0, motion_blur_target_fps=30, depth_of_field_fstop=11.0, depth_of_field_focal_distance=300.0, bloom_intensity=0.30,
                      lumen_final_gather_quality=1.0, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.0, lumen_max_reflection_bounces=1).items():
         try:
             p.set_editor_property("override_" + k, True)

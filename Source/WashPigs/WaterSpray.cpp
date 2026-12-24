@@ -128,7 +128,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Size = 0.55f + 4.6f * Big;
 		P.Growth = Random.FRandRange(1.f, 9.f);
 		P.Opacity = (0.06f + 0.80f * FMath::Cube(Random.FRand())) * (1.f - 0.4f * Big);
-		if (i == 0 && Random.FRand() < 0.35f)
+		if (i == 0 && Random.FRand() < 0.6f)
 		{
 			// Fine drops are flung well clear of the impact and fill the air in front of the lens.
 			P.Velocity = (Ray + Random.GetUnitVector() * 0.8f + FVector(0, 0, 0.35f)).GetSafeNormal() * Speed * Random.FRandRange(0.12f, 0.42f) * Scale;
@@ -144,7 +144,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.RandRange(0, 3);
 		Add(P);
 	}
-	if (Random.FRand() < 0.15f)
+	if (Random.FRand() < 0.30f)
 	{
 		// The crown: a fan of streaks rooted at the impact. It shoots out and tears apart within a few frames.
 		FParcel P;
@@ -152,7 +152,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Velocity = Ray * Speed * Random.FRandRange(0.10f, 0.38f);
 		P.Age = 0.f;
 		P.Life = Random.FRandRange(0.06f, 0.17f);
-		P.Size = Random.FRandRange(4.f, 11.f);
+		P.Size = Random.FRandRange(5.f, 13.f);
 		P.Growth = Random.FRandRange(0.3f, 1.3f);	// width of the fan against its length
 		P.Opacity = Random.FRandRange(0.5f, 1.f);
 		P.Drag = 0.f;
@@ -364,7 +364,7 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 	{
 		// Spray carries back to the camera: a few drops fall through the whole picture, some close to the lens.
 		const FVector Ahead = (HitPoint - Eye).GetSafeNormal(), Right = FVector::CrossProduct(FVector::UpVector, Ahead).GetSafeNormal(), Up = FVector::CrossProduct(Ahead, Right);
-		for (float n = 620.f * DeltaTime * HitStrength; n > Random.FRand(); n -= 1.f)
+		for (float n = 1100.f * DeltaTime * HitStrength; n > Random.FRand(); n -= 1.f)
 		{
 			const float Far = 60.f + 260.f * Random.FRand();
 			FParcel P;
@@ -374,7 +374,7 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 			P.Life = Random.FRandRange(0.3f, 0.7f);
 			P.Size = 3.f + 11.f * FMath::Square(Random.FRand());	// one sprite holds a dozen scattered drops
 			P.Growth = 0.f;
-			P.Opacity = 0.25f + 0.75f * Random.FRand();
+			P.Opacity = 0.45f + 0.55f * Random.FRand();
 			P.Drag = 0.8f;
 			P.Spin = 0.f;
 			P.Dirt = 0.f;
@@ -425,7 +425,9 @@ void UWaterSpray::Draw(const FVector& Eye)
 			if (P.Kind == Jet)
 			{
 				Length = FMath::Max(Length, Width * 2.2f);
-				Alpha *= FMath::Lerp(1.f, 0.20f, FMath::Clamp((P.Age - 0.16f) * 3.f, 0.f, 1.f)) * FMath::Lerp(1.f, P.Spin, FMath::Clamp(P.Age * 16.f, 0.f, 1.f) * FMath::Clamp(1.2f - P.Age * 2.6f, 0.15f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
+				// Far out no single sprite may stand out, so the end of the jet is one fine cloud.
+				const float Out = FMath::Clamp((P.Age - 0.12f) * 4.f, 0.f, 1.f);
+				Alpha = FMath::Min(Alpha, FMath::Lerp(1.f, 0.13f, Out)) * FMath::Lerp(1.f, 0.6f, Out) * FMath::Lerp(1.f, P.Spin, FMath::Clamp(P.Age * 16.f, 0.f, 1.f) * FMath::Clamp(1.2f - P.Age * 2.6f, 0.15f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
 			}
 		}
 		else if (P.Kind == Burst)
