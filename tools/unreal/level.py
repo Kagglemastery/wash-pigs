@@ -132,7 +132,7 @@ def light():
     for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=2.25,
                      motion_blur_amount=0.45, depth_of_field_fstop=2.8, depth_of_field_focal_distance=300.0, motion_blur_max=4.0, bloom_intensity=0.35, vignette_intensity=0.18, film_grain_intensity=0.12, sharpen=0.4,
                      lumen_final_gather_quality=1.0, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.0, lumen_max_reflection_bounces=1,
-                     color_saturation=unreal.Vector4(1.02, 1.02, 1.02, 1.0), color_contrast=unreal.Vector4(0.90, 0.90, 0.90, 1.0), color_offset=unreal.Vector4(0.0060, 0.0058, 0.0056, 0.0)).items():
+                     color_saturation=unreal.Vector4(1.02, 1.02, 1.02, 1.0), color_contrast=unreal.Vector4(0.99, 0.99, 0.99, 1.0), color_offset=unreal.Vector4(0.0025, 0.0024, 0.0022, 0.0)).items():
         try:
             p.set_editor_property("override_" + k, True)
             p.set_editor_property(k, v)

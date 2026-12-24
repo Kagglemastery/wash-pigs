@@ -20,6 +20,8 @@ public:
 	/** Water lands. Direction is the jet's, Dirt how muddy the spot is, Amount the share of the jet times seconds. */
 	void Land(const FVector& P, const FVector& Direction, float Dirt, float Amount, FRandomStream& Random);
 	/** Moves the rivulets, paints their trails and returns the drops that fell off. */
+	/** How muddy the skin is at a point, 0 to 1. */
+	static float DirtAt(const FVector& P, const UWashPaint& Paint);
 	void Step(float DeltaTime, UWashPaint& Paint, FRandomStream& Random, TArray<FDrip>& Drips);
 
 private:

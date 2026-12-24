@@ -75,6 +75,21 @@ FVector FSkinFlow::Snap(const FVector& P, FVector& Normal)
 	return Q + Along.GetClampedToMaxSize(2.5f);
 }
 
+float FSkinFlow::DirtAt(const FVector& P, const UWashPaint& Paint)
+{
+	float Best = TNumericLimits<float>::Max(), Wash = 1.f;
+	for (int32 i = 0; i < Paint.Samples.Num(); ++i)
+	{
+		const float D = FVector::DistSquared(P, Paint.Samples[i]);
+		if (D < Best)
+		{
+			Best = D;
+			Wash = Paint.SampleWash[i];
+		}
+	}
+	return FMath::Clamp(1.1f - Wash, 0.f, 1.f);
+}
+
 void FSkinFlow::Land(const FVector& P, const FVector& Direction, float Dirt, float Amount, FRandomStream& Random)
 {
 	Debt += Amount * 130.f;
@@ -108,6 +123,8 @@ void FSkinFlow::Step(float DeltaTime, UWashPaint& Paint, FRandomStream& Random, 
 		const int32 Steps = FMath::Clamp(FMath::CeilToInt(R.V.Size() * Dt / (R.Radius * 1.2f)), 1, 4);
 		const float H = Dt / Steps;
 		bool bGone = false;
+		// It picks up mud on dirty skin and slowly runs clear on clean skin.
+		R.Silt = FMath::FInterpTo(R.Silt, FMath::Max(R.Silt * 0.6f, DirtAt(R.P, Paint)), Dt, 7.f);
 		for (int32 s = 0; s < Steps && !bGone; ++s)
 		{
 			FVector Normal;
@@ -126,9 +143,8 @@ void FSkinFlow::Step(float DeltaTime, UWashPaint& Paint, FRandomStream& Random, 
 			B.Radius = R.Radius * (0.7f + 0.5f * R.Water);
 			B.Wash = 19.f * R.Water * H;
 			B.Wet = 9.f * H;
-			B.Silt = (11.f * R.Silt - 1.f) * R.Water * H;
+			B.Silt = (17.f * R.Silt - 0.8f) * R.Water * H;
 			Paint.Paint(B);
-			R.Silt = FMath::Max(0.f, R.Silt - H * 0.35f);
 			// Water lets go where the skin faces the ground, and at the feet.
 			if (R.Water <= 0.f || R.P.Z < 1.5f || (Normal.Z < -0.75f && Random.FRand() < H * 9.f))
 			{

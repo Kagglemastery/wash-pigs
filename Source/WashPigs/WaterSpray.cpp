@@ -69,18 +69,18 @@ void UWaterSpray::Emit(float DeltaTime, const FVector& Nozzle, const FVector& Di
 		const float When = GetWorld()->GetTimeSeconds() - Back * DeltaTime;
 		// Turbulence in the nozzle makes the jet wander, so its edge is ragged further out.
 		const FVector Wander(FMath::PerlinNoise1D(When * 31.f), FMath::PerlinNoise1D(When * 27.f + 40.f), FMath::PerlinNoise1D(When * 35.f + 80.f));
-		const FVector D = (FMath::Lerp(Direction, LastDirection, Back).GetSafeNormal() + Wander * 0.015f).GetSafeNormal();
+		const FVector D = (FMath::Lerp(Direction, LastDirection, Back).GetSafeNormal() + Wander * 0.024f).GetSafeNormal();
 		const float Pulse = 1.f + 0.05f * FMath::PerlinNoise1D((GetWorld()->GetTimeSeconds() - Back * DeltaTime) * 14.f);
 		FParcel P;
-		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (14.f + 130.f * FMath::Cube(Random.FRand()));
+		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (30.f + 240.f * FMath::Cube(Random.FRand()));
 		P.Position = FMath::Lerp(Nozzle, LastNozzle, Back) + P.Velocity * Back * DeltaTime;
 		P.Age = Back * DeltaTime;
 		P.Life = 1.6f;
 		P.Size = Random.FRandRange(0.8f, 2.2f);
 		P.Growth = 8.f + 50.f * FMath::Square(Random.FRand());
 		// The pump delivers the water in uneven lumps, which show as the jet breaks up.
-		P.Opacity = 0.21f * Random.FRandRange(0.5f, 1.4f) ;
-		const float Lump = FMath::Clamp(0.8f + 1.5f * FMath::PerlinNoise1D(When * 38.f) + 0.8f * FMath::PerlinNoise1D(When * 103.f + 9.f), 0.1f, 1.8f);
+		P.Opacity = 0.24f * (0.25f + 2.2f * FMath::Square(Random.FRand()));
+		const float Lump = FMath::Clamp(0.75f + 2.0f * FMath::PerlinNoise1D(When * 38.f) + 1.2f * FMath::PerlinNoise1D(When * 103.f + 9.f), 0.1f, 1.8f);
 		P.Drag = Random.FRandRange(0.25f, 0.6f);
 		P.Spin = Lump;	// sprites of the jet do not spin, so this holds how much water the lump has
 		P.Dirt = 0.f;
@@ -128,16 +128,16 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.RandRange(0, 3);
 		Add(P);
 	}
-	if (Random.FRand() < 0.06f)
+	if (Random.FRand() < 0.075f)
 	{
 		// The crown: a fan of streaks rooted at the impact. It shoots out and tears apart within a few frames.
 		FParcel P;
 		P.Position = Hit.ImpactPoint + Normal * 1.f;
-		P.Velocity = Ray * Speed * Random.FRandRange(0.18f, 0.42f);
+		P.Velocity = Ray * Speed * Random.FRandRange(0.12f, 0.55f);
 		P.Age = 0.f;
-		P.Life = Random.FRandRange(0.09f, 0.20f);
+		P.Life = Random.FRandRange(0.05f, 0.13f);
 		P.Size = Random.FRandRange(5.f, 9.f);
-		P.Growth = Random.FRandRange(0.6f, 1.1f);	// width of the fan against its length
+		P.Growth = Random.FRandRange(0.45f, 1.3f);	// width of the fan against its length
 		P.Opacity = Random.FRandRange(0.5f, 1.f);
 		P.Drag = 0.f;
 		P.Spin = 0.f;

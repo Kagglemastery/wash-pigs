@@ -143,7 +143,8 @@ def spray(n=512):
         torn = rank(spectrum(n, 1.5, 1, 200, (1.0, 0.35)))
         fine = rank(spectrum(n, 0.9, 12, 256, (1.0, 0.3)))
         edge = np.clip(1.15 - (abs(y) * 1.55 + 0.75 * (torn - 0.5)) - 0.55 * abs(x) ** 3, 0, 1)
-        q = (np.cos(np.clip(x, -1, 1) * np.pi / 2) ** 0.8) * np.clip(edge * 1.8, 0, 1) ** 1.2 * (0.55 + 0.45 * fine)
+        thread = rank(spectrum(n, 1.1, 6, 256, (1.0, 0.10)))  # long threads of white water with clear water between them
+        q = (np.cos(np.clip(x, -1, 1) * np.pi / 2) ** 0.8) * np.clip(edge * 1.8, 0, 1) ** 1.2 * (0.12 + 0.88 * thread ** 1.6) * (0.7 + 0.3 * fine)
         m = 420
         px, py = rng.normal(0, 0.42, m), rng.normal(0, 0.36, m)
         d = drops(n, (px + 1) * n / 2, (py + 1) * n / 2, rng.uniform(0.7, 1.5, m), rng.uniform(6, 24, m), rng.normal(0, 0.10, m), rng.uniform(0.3, 1, m))
@@ -155,10 +156,11 @@ def spray(n=512):
         rows.append([np.clip(1 - r, 0, 1) ** 1.3 * np.clip(b * 1.1 + 0.12, 0, 1) * (0.82 + 0.18 * g), 0.55 + 0.45 * b])
         # Burst: a crown seen from the side. Rays of fine streaks leave a root near the left edge and fan out along +x.
         m = 1500
-        ways = rng.normal(0, 0.42, 26)
-        t = ways[rng.integers(0, 26, m)] + rng.normal(0, 0.045, m)
-        k = 0.05 + 1.75 * rng.beta(1.0, 2.0, m) * (0.6 + 0.4 * np.cos(t))
-        d = drops(n, (np.cos(t) * k - 0.88 + 1) * n / 2, (np.sin(t) * k + 1) * n / 2, rng.uniform(0.6, 1.7, m), 8 + 60 * rng.random(m) ** 2, t + rng.normal(0, 0.03, m), rng.uniform(0.2, 1, m) * np.clip(1.25 - k * 0.55, 0.2, 1))
+        ways, reach = rng.normal(0, 0.48, 13), rng.uniform(0.35, 1.1, 13)
+        way = rng.integers(0, 13, m)
+        t = ways[way] + rng.normal(0, 0.10, m)
+        k = 0.05 + 1.75 * rng.beta(1.0, 2.0, m) * (0.6 + 0.4 * np.cos(t)) * reach[way]
+        d = drops(n, (np.cos(t) * k - 0.88 + 1) * n / 2, (np.sin(t) * k + 1) * n / 2, 0.6 + 3.4 * rng.random(m) ** 5, 4 + 40 * rng.random(m) ** 3, t + rng.normal(0, 0.10, m), rng.uniform(0.2, 1, m) * np.clip(1.25 - k * 0.55, 0.2, 1))
         rr, tt = np.hypot(x + 0.88, y), np.arctan2(y, x + 0.88)
         ray = np.interp(tt, np.linspace(-1.6, 1.6, 90), rng.uniform(0, 1, 90))
         sheet_ = np.clip(1 - rr / (0.35 + 0.75 * ray), 0, 1) * np.clip(1.1 - abs(tt) / 0.95, 0, 1) * (0.35 + 0.65 * fine)
