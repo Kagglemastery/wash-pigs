@@ -3,6 +3,7 @@
 Photorealistic first-person game: hose the mud off pigs in a wet concrete pen. It should look like the footage in `refs/`.
 
 ## Facts
+- Design, build order and art scripts: `docs/architecture.md`.
 - Unreal Engine 5.9 (`WashPigs.uproject`), Windows, RTX 3060 12GB, 32GB RAM. Lumen, Virtual Shadow Maps and hardware ray tracing are on.
 - `ue-mcp` drives the Unreal editor and wraps Epic's built-in MCP. Settings: `ue-mcp.yml`.
 - `blender` MCP drives Blender 5.3. Its addon is `tools/blender-mcp/addon.py`.
