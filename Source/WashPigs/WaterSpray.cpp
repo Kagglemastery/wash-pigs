@@ -8,8 +8,8 @@
 namespace
 {
 	constexpr int32 MaxParcels = 6500;
-	constexpr float JetSpeed = 1450.f;		// cm/s
-	constexpr float JetRate = 1200.f;		// parcels per second
+	constexpr float JetSpeed = 1850.f;		// cm/s
+	constexpr float JetRate = 1500.f;		// parcels per second
 	constexpr float Shutter = 1.f / 75.f;	// seconds of motion each sprite shows
 }
 
@@ -66,20 +66,23 @@ void UWaterSpray::Emit(float DeltaTime, const FVector& Nozzle, const FVector& Di
 	for (int32 i = 0; i < Num; ++i)
 	{
 		const float Back = (i + Random.FRand()) / Num;	// 0 is now, 1 is the last frame
-		const FVector D = FMath::Lerp(Direction, LastDirection, Back).GetSafeNormal();
+		const float When = GetWorld()->GetTimeSeconds() - Back * DeltaTime;
+		// Turbulence in the nozzle makes the jet wander, so its edge is ragged further out.
+		const FVector Wander(FMath::PerlinNoise1D(When * 31.f), FMath::PerlinNoise1D(When * 27.f + 40.f), FMath::PerlinNoise1D(When * 35.f + 80.f));
+		const FVector D = (FMath::Lerp(Direction, LastDirection, Back).GetSafeNormal() + Wander * 0.015f).GetSafeNormal();
 		const float Pulse = 1.f + 0.05f * FMath::PerlinNoise1D((GetWorld()->GetTimeSeconds() - Back * DeltaTime) * 14.f);
 		FParcel P;
-		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * Random.FRandRange(3.f, 34.f);
+		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (8.f + 62.f * FMath::Square(Random.FRand()));
 		P.Position = FMath::Lerp(Nozzle, LastNozzle, Back) + P.Velocity * Back * DeltaTime;
 		P.Age = Back * DeltaTime;
 		P.Life = 1.6f;
-		P.Size = Random.FRandRange(0.9f, 1.7f);
-		P.Growth = Random.FRandRange(9.f, 34.f);
+		P.Size = Random.FRandRange(0.7f, 1.6f);
+		P.Growth = 8.f + 50.f * FMath::Square(Random.FRand());
 		// The pump delivers the water in uneven lumps, which show as the jet breaks up.
-		const float When = (GetWorld()->GetTimeSeconds() - Back * DeltaTime) * 38.f;
-		P.Opacity = 0.42f * FMath::Clamp(0.85f + 1.1f * FMath::PerlinNoise1D(When) + 0.5f * FMath::PerlinNoise1D(When * 2.7f + 9.f), 0.2f, 1.5f);
+		P.Opacity = 0.42f * Random.FRandRange(0.5f, 1.4f) ;
+		const float Lump = FMath::Clamp(0.8f + 1.5f * FMath::PerlinNoise1D(When * 38.f) + 0.8f * FMath::PerlinNoise1D(When * 103.f + 9.f), 0.1f, 1.8f);
 		P.Drag = Random.FRandRange(0.25f, 0.6f);
-		P.Spin = 0.f;
+		P.Spin = Lump;	// sprites of the jet do not spin, so this holds how much water the lump has
 		P.Dirt = 0.f;
 		P.Kind = Jet;
 		P.Cell = Random.RandRange(0, 3);
@@ -109,13 +112,16 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		FParcel P;
 		P.Position = Hit.ImpactPoint + Normal * 1.5f;
 		// A sheet that fans out along the surface with some drops thrown clear.
-		const FVector Fan = FVector::VectorPlaneProject(Random.GetUnitVector(), Normal).GetSafeNormal();
-		P.Velocity = (Bounce + Fan * Random.FRandRange(0.2f, 1.1f) + Normal * Random.FRandRange(0.f, 0.7f)).GetSafeNormal() * Speed * Random.FRandRange(0.10f, 0.42f);
+		// Neighbouring drops leave together, in a handful of strands that change many times a second.
+		FRandomStream Strand(FMath::FloorToInt(GetWorld()->GetTimeSeconds() * 22.f) * 7 + Random.RandRange(0, 5));
+		const FVector Fan = FVector::VectorPlaneProject(Strand.GetUnitVector() + Random.GetUnitVector() * 0.28f, Normal).GetSafeNormal();
+		const float Throw = Strand.FRandRange(0.35f, 1.5f);
+		P.Velocity = (Bounce + Fan * Random.FRandRange(0.5f, 1.1f) + Normal * Strand.FRandRange(0.f, 0.8f)).GetSafeNormal() * Speed * Throw * (0.04f + 0.24f * FMath::Square(Random.FRand()));
 		P.Age = 0.f;
 		P.Life = Random.FRandRange(0.25f, 0.75f);
-		P.Size = Random.FRandRange(2.5f, 7.f);
-		P.Growth = Random.FRandRange(10.f, 40.f);
-		P.Opacity = Random.FRandRange(0.16f, 0.5f);
+		P.Size = 1.6f + 7.f * FMath::Cube(Random.FRand());
+		P.Growth = Random.FRandRange(6.f, 36.f);
+		P.Opacity = 0.14f + 0.8f * FMath::Cube(Random.FRand());
 		P.Drag = 1.8f;
 		P.Spin = 0.f;
 		P.Dirt = Dirt * Random.FRandRange(0.3f, 1.f);
@@ -123,16 +129,16 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.RandRange(0, 3);
 		Add(P);
 	}
-	if (Random.FRand() < 0.34f)
+	if (Random.FRand() < 0.6f)
 	{
 		FParcel P;
 		P.Position = Hit.ImpactPoint + Normal * 3.f;
-		P.Velocity = Bounce * Speed * Random.FRandRange(0.04f, 0.15f);
+		P.Velocity = (Bounce + Random.GetUnitVector() * 0.6f) * Speed * Random.FRandRange(0.03f, 0.20f);
 		P.Age = 0.f;
-		P.Life = Random.FRandRange(0.08f, 0.19f);
+		P.Life = Random.FRandRange(0.08f, 0.26f);
 		P.Size = Random.FRandRange(5.f, 11.f);
-		P.Growth = Random.FRandRange(40.f, 105.f);
-		P.Opacity = 0.26f;
+		P.Growth = Random.FRandRange(50.f, 130.f);
+		P.Opacity = 0.30f;
 		P.Drag = 3.f;
 		P.Spin = Random.FRandRange(0.f, 6.28f);
 		P.Dirt = Dirt * 0.5f;
@@ -140,21 +146,26 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.RandRange(0, 3);
 		Add(P);
 	}
-	if (Random.FRand() < 0.13f)
+	if (Random.FRand() < 0.30f)
 	{
 		FParcel P;
 		P.Position = Hit.ImpactPoint + Normal * 8.f + Random.GetUnitVector() * 6.f;
 		P.Velocity = Bounce * Random.FRandRange(40.f, 190.f) + FVector(0, 0, Random.FRandRange(5.f, 45.f));
 		P.Age = 0.f;
 		P.Life = Random.FRandRange(0.8f, 2.6f);
-		P.Size = Random.FRandRange(9.f, 18.f);
-		P.Growth = Random.FRandRange(18.f, 42.f);
-		P.Opacity = Random.FRandRange(0.012f, 0.036f);
+		P.Size = Random.FRandRange(6.f, 16.f);
+		P.Growth = Random.FRandRange(16.f, 60.f);
+		P.Opacity = 0.008f + 0.045f * FMath::Square(Random.FRand());
 		P.Drag = 2.4f;
 		P.Spin = Random.FRandRange(0.f, 6.28f);
 		P.Dirt = Dirt * 0.15f;
 		P.Kind = Mist;
-		P.Cell = Random.RandRange(0, 3);
+		P.Cell = Random.RandRange(0, 7);
+		if (P.Cell > 3)
+		{
+			P.Opacity = Random.FRandRange(0.10f, 0.28f);
+			P.Life *= 0.5f;
+		}
 		Add(P);
 	}
 }
@@ -286,7 +297,7 @@ void UWaterSpray::Draw(const FVector& Eye)
 		float Length = P.Size, Width = P.Size;
 		FVector Side;
 		// Things right in front of the lens would cover the view.
-		const float Near = FMath::Clamp((FVector::Dist(Eye, P.Position) - (P.Kind == Jet ? 14.f : P.Kind == Drops ? 50.f : 80.f)) / (P.Kind == Jet ? 30.f : P.Kind == Drops ? 90.f : 200.f), 0.f, 1.f);
+		const float Near = FMath::Clamp((FVector::Dist(Eye, P.Position) - (P.Kind == Jet ? 14.f : P.Kind == Drops ? 70.f : 80.f)) / (P.Kind == Jet ? 30.f : P.Kind == Drops ? 130.f : 200.f), 0.f, 1.f);
 		float Alpha = P.Opacity * Near;
 		if (P.Kind == Jet || P.Kind == Drops)
 		{
@@ -297,7 +308,7 @@ void UWaterSpray::Draw(const FVector& Eye)
 			if (P.Kind == Jet)
 			{
 				Length = FMath::Max(Length, Width * 1.7f);
-				Alpha *= FMath::Lerp(1.f, 0.26f, FMath::Clamp(P.Age / 0.6f, 0.f, 1.f));
+				Alpha *= FMath::Lerp(1.f, P.Spin, FMath::Clamp(P.Age * 5.f, 0.f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
 			}
 		}
 		else
@@ -315,7 +326,8 @@ void UWaterSpray::Draw(const FVector& Eye)
 		V[k + 1] = P.Position + A - B;
 		V[k + 2] = P.Position + A + B;
 		V[k + 3] = P.Position - A + B;
-		const double U0 = P.Cell * 0.25, V0 = int32(P.Kind) * 0.25;
+		// Cells above 3 are mist drawn with the drop sprites: a cloud of fine drops instead of a smooth puff.
+		const double U0 = (P.Cell & 3) * 0.25, V0 = (P.Cell > 3 ? int32(Drops) : int32(P.Kind)) * 0.25;
 		UV[k] = FVector2D(U0, V0);
 		UV[k + 1] = FVector2D(U0 + 0.25, V0);
 		UV[k + 2] = FVector2D(U0 + 0.25, V0 + 0.25);

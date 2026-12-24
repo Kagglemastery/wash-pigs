@@ -133,9 +133,9 @@ void AWashPlayer::Tick(float DeltaTime)
 	const auto Noise = [this](float Rate, float Offset) { return FMath::PerlinNoise1D(Clock * Rate + Offset); };
 	View = FMath::RInterpTo(View, Facing, DeltaTime, 9.f);
 	FRotator Shake;
-	Shake.Pitch = 1.1f * Noise(0.55f, 3.1f) + (0.22f + 0.22f * Kick) * Noise(3.7f, 9.4f) + 0.07f * Kick * Noise(15.f, 1.7f) + 0.55f * Walk * FMath::Sin(Stride * UE_TWO_PI * 2.f);
-	Shake.Yaw = 1.3f * Noise(0.47f, 17.3f) + (0.20f + 0.22f * Kick) * Noise(3.2f, 23.9f) + 0.07f * Kick * Noise(14.f, 5.2f) + 0.45f * Walk * FMath::Sin(Stride * UE_TWO_PI);
-	Shake.Roll = 1.6f + 2.2f * Noise(0.33f, 31.7f) + 0.35f * Noise(2.6f, 37.7f) + 0.6f * Walk * FMath::Sin(Stride * UE_TWO_PI + 0.6f);
+	Shake.Pitch = 1.9f * Noise(0.62f, 3.1f) + (0.45f + 0.35f * Kick) * Noise(3.7f, 9.4f) + (0.10f + 0.12f * Kick) * Noise(9.f, 1.7f) + 0.55f * Walk * FMath::Sin(Stride * UE_TWO_PI * 2.f);
+	Shake.Yaw = 2.1f * Noise(0.53f, 17.3f) + (0.42f + 0.35f * Kick) * Noise(3.2f, 23.9f) + (0.10f + 0.12f * Kick) * Noise(8.3f, 5.2f) + 0.45f * Walk * FMath::Sin(Stride * UE_TWO_PI);
+	Shake.Roll = 1.6f + 3.6f * Noise(0.41f, 31.7f) + 0.6f * Noise(2.6f, 37.7f) + 0.6f * Walk * FMath::Sin(Stride * UE_TWO_PI + 0.6f);
 	const FQuat Look = FQuat(View) * FQuat(Shake);
 	FVector Eye = bScripted ? ScriptEye : Feet + FVector(0, 0, EyeHeight);
 	Eye += Look.RotateVector(FVector(1.2f * Noise(0.6f, 41.f), 1.8f * Noise(0.5f, 47.f), 1.5f * Noise(0.7f, 53.f)));
@@ -146,10 +146,10 @@ void AWashPlayer::Tick(float DeltaTime)
 	// The hose is in the other hand, low on the right, and follows the aim more loosely than the eyes.
 	HoseAim = FMath::RInterpTo(HoseAim, Aim, DeltaTime, 8.5f);
 	const FQuat Hand = FQuat(FMath::Lerp(View, HoseAim, 0.35f));
-	const FVector Grip = Eye + Hand.RotateVector(FVector(46.f + 1.5f * Noise(1.1f, 61.f) - 2.f * Kick, 27.f + 2.f * Noise(0.9f, 67.f), -30.f + 2.f * Noise(1.0f, 71.f) + 0.5f * Kick * Noise(17.f, 73.f)));
+	const FVector Grip = Eye + Hand.RotateVector(FVector(62.f + 1.5f * Noise(1.1f, 61.f) - 2.f * Kick, 21.f + 2.f * Noise(0.9f, 67.f), -21.5f + 2.f * Noise(1.0f, 71.f) + 0.5f * Kick * Noise(17.f, 73.f)));
 	const float Range = FMath::Clamp(Eye.Z / FMath::Max(0.12f, FMath::Sin(FMath::DegreesToRadians(-HoseAim.Pitch))), 120.f, 900.f);
 	FVector To = Eye + HoseAim.Vector() * Range;
-	const float Flight = FVector::Dist(To, Grip) / 1300.f;
+	const float Flight = FVector::Dist(To, Grip) / 1700.f;
 	To.Z += 490.f * Flight * Flight;
 	const FVector Direction = (To - Grip).GetSafeNormal();
 	Hose->SetWorldLocationAndRotation(Grip, FRotationMatrix::MakeFromXZ(Direction, FVector::UpVector).ToQuat());
@@ -249,6 +249,7 @@ void AWashGame::StartPlay()
 		O->TryGetNumberField(TEXT("settle"), S.Settle);
 		O->TryGetNumberField(TEXT("frames"), S.Frames);
 		O->TryGetBoolField(TEXT("spray"), S.bSpray);
+		O->TryGetBoolField(TEXT("hold"), S.bHold);
 		Shots.Add(S);
 	}
 }
@@ -279,6 +280,7 @@ void AWashGame::Film(float DeltaTime)
 		return;
 	}
 	const FShot& S = Shots[Shot];
+	APig::bHold = S.bHold;
 	Time += DeltaTime;
 	if (Time > 0.3f)
 	{
@@ -287,9 +289,10 @@ void AWashGame::Film(float DeltaTime)
 	}
 	if (bCut && S.Wash >= 0.f)
 	{
+		FRandomStream Mix(4);
 		for (TActorIterator<APig> It(GetWorld()); It; ++It)
 		{
-			It->SetStartWash(FMath::Lerp(It->StartWash, 1.25f, S.Wash));
+			It->SetStartWash(FMath::Lerp(It->StartWash, Mix.FRandRange(0.35f, 1.7f), S.Wash));
 		}
 	}
 	const float Total = S.Settle + S.Seconds;

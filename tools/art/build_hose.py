@@ -34,6 +34,13 @@ def lathe(name, profile, mat, wobble=0.0, bend=0.0):
                 lp[uv].uv = (w[0] / SEG, w[1] / 0.12)
         run += step
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # The shells are open at one end, so make sure the first ring faces outwards.
+    bm.faces.ensure_lookup_table()
+    f = bm.faces[0]
+    f.normal_update()
+    c = f.calc_center_median()
+    if f.normal.dot(Vector((0, c.y, c.z + bend * c.x * c.x))) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()

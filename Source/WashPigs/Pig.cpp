@@ -28,6 +28,8 @@ namespace
 	}
 }
 
+bool APig::bHold = false;
+
 APig::APig()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -92,7 +94,7 @@ void APig::Enter(EPigClip Next, float Seconds)
 void APig::PickNext()
 {
 	const float Roll = Random.FRand();
-	if (bWanders && Roll < 0.34f)
+	if (bWanders && !bHold && Roll < 0.46f)
 	{
 		Goal = FVector2D(Random.FRandRange(Bounds.Min.X, Bounds.Max.X), Random.FRandRange(Bounds.Min.Y, Bounds.Max.Y));
 		Enter(EPigClip::Walk, Random.FRandRange(2.f, 6.f));
@@ -103,7 +105,7 @@ void APig::PickNext()
 	}
 	else
 	{
-		Enter(EPigClip::Idle, Random.FRandRange(3.f, 9.f));
+		Enter(EPigClip::Idle, Random.FRandRange(1.5f, 6.f));
 	}
 }
 
@@ -202,7 +204,7 @@ void APig::Tick(float DeltaTime)
 		{
 			SetActorLocation(GetActorLocation() + GetActorForwardVector() * Speed * DeltaTime);
 		}
-		if (Annoyance >= 1.f && bWanders)
+		if (Annoyance >= 1.f && bWanders && !bHold)
 		{
 			// Had enough: walk off, away from the player.
 			const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);

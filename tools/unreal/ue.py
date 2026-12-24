@@ -32,7 +32,7 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         shots = pathlib.Path(rest[1]).resolve() if len(rest) > 1 else HERE / "shots.json"
         name = "film"
-        size = '-ResX=1920 -ResY=1080 -ForceRes -nosound -novsync' if mode == 'perf' else '-ResX=1280 -ResY=720 -ForceRes -nosound -benchmark -fps=30'
+        size = '-ResX=1920 -ResY=1080 -ForceRes -nosound -novsync' if mode == 'perf' else '-ResX=1920 -ResY=1080 -ForceRes -nosound -benchmark -fps=30'
         line += f'/Game/Maps/Pen -game -windowed {size} -WashShots="{shots}" -WashOut="{out}" {" ".join(rest[2:])} '
     line += ("" if mode == "play" else "-unattended ") + "-nosplash -nopause -stdout -FullStdOutLogOutput" + (f' -LocalDataCachePath="{cache}"' if cache else "")
     log = ROOT / "Saved/Logs" / f"{pathlib.Path(name).stem}.log"

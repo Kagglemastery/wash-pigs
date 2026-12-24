@@ -48,6 +48,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Pig")
 	FBox2D Bounds = FBox2D(FVector2D(35, -870), FVector2D(565, -30));
 
+	/** Keeps every pig where it stands, for repeatable captures. */
+	static bool bHold;
+
 	/** Off for pigs in the pens behind, which only stand and look around. */
 	UPROPERTY(EditAnywhere, Category = "Pig")
 	bool bWanders = true;

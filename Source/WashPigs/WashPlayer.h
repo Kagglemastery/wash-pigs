@@ -85,6 +85,7 @@ private:
 		float Wash = -1.f;	// 0 to 1: how far into the wash the herd is, -1 leaves it alone
 		int32 Frames = 1;
 		bool bSpray = true;
+		bool bHold = false;	// pigs stay where they are
 	};
 	void Film(float DeltaTime);
 
