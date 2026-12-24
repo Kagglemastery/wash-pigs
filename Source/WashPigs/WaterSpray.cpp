@@ -154,7 +154,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Life = Random.FRandRange(0.06f, 0.17f);
 		P.Size = Random.FRandRange(5.f, 13.f);
 		P.Growth = Random.FRandRange(0.3f, 1.3f);	// width of the fan against its length
-		P.Opacity = Random.FRandRange(0.5f, 1.f);
+		P.Opacity = Random.FRandRange(0.25f, 0.75f);
 		P.Drag = 0.f;
 		P.Spin = 0.f;
 		P.Dirt = Dirt * Random.FRandRange(0.f, 0.3f);
@@ -427,7 +427,7 @@ void UWaterSpray::Draw(const FVector& Eye)
 				Length = FMath::Max(Length, Width * 2.2f);
 				// Far out no single sprite may stand out, so the end of the jet is one fine cloud.
 				const float Out = FMath::Clamp((P.Age - 0.12f) * 4.f, 0.f, 1.f);
-				Alpha = FMath::Min(Alpha, FMath::Lerp(1.f, 0.13f, Out)) * FMath::Lerp(1.f, 0.6f, Out) * FMath::Lerp(1.f, P.Spin, FMath::Clamp(P.Age * 16.f, 0.f, 1.f) * FMath::Clamp(1.2f - P.Age * 2.6f, 0.15f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
+				Alpha = FMath::Min(Alpha, FMath::Lerp(1.f, 0.13f, Out)) * FMath::Lerp(1.f, 0.6f, Out) * FMath::Lerp(1.f, P.Spin, FMath::Clamp(0.3f + P.Age * 40.f, 0.f, 1.f) * FMath::Clamp(1.2f - P.Age * 2.6f, 0.15f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
 			}
 		}
 		else if (P.Kind == Burst)

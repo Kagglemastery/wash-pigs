@@ -164,7 +164,7 @@ float wet = saturate(Wet + w.g * 0.5);
 float3 film = lerp(MudDark.rgb, MudTone.rgb, saturate(0.60 + 0.30 * (spots - 0.5) + 0.35 * (region - 0.5)));
 film *= lerp(1.0, 0.80, saturate(w.g)) * lerp(0.86, 1.12, m.g);
 float hairs = STEP(hair, 0.2, 0.8);
-float3 mud = film * lerp(0.07, 2.0, pow(pelt.r, 1.5)) * lerp(0.80, 1.12, pelt.g) * lerp(0.9, 1.08, comb.g);
+float3 mud = film * lerp(1.0, lerp(0.16, 1.85, pow(pelt.r, 1.3)), lerp(0.40, 1.0, STEP(spots, 0.25, 0.70))) * lerp(0.80, 1.12, pelt.g) * lerp(0.9, 1.08, comb.g);
 // Pigs differ: some are pinker, some yellower.
 float3 skin = bc * lerp(float3(1.0, 1.0, 1.0), Tint > 0 ? float3(1.03, 1.02, 0.86) : float3(1.0, 0.94, 1.02), abs(Tint)) * SkinTone.rgb;
 // Clean pigs still carry brown on the legs and belly, old scratches and yellowish patches.
@@ -173,7 +173,7 @@ float old = STEP(Texture2DSample(Noise, NoiseSampler, q * 0.016 + Seed * 0.37).g
 float nick = STEP(Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.16, q.y * 0.035) + Seed * 0.11).b, 0.88, 0.97) * 0.25;
 // Brown water: a thin film with thicker threads, gone from where the jet itself has just been.
 float thread = Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.10, q.y * 0.012) + Seed * 0.23).b;
-float silt = saturate(w.b * 3.0) * lerp(0.30, 1.0, STEP(thread * 0.7 + dots * 0.3, 0.35, 0.65));
+float silt = saturate(w.b * 6.0) * lerp(0.30, 1.0, STEP(thread * 0.7 + dots * 0.3, 0.35, 0.65));
 // A little silt stays in the pores round the edge of a cleaned lane.
 float rim = tan_ * (1 - STEP(w.r, 0.5, 2.4)) * 0.70;
 float stain = saturate(max(low, old) * lerp(0.6, 1.2, dots) + nick + rim);
@@ -184,7 +184,7 @@ float pore = Texture2DSample(Noise, NoiseSampler, q * 0.11).b;
 skin *= lerp(0.76, 1.08, pore) * lerp(0.90, 1.05, pelt.r);
 stain = saturate(stain + STEP(Texture2DSample(Noise, NoiseSampler, q * 0.036 + Seed * 0.77).b + (region - 0.5) * 0.12, 0.965, 1.01) * 0.75);
 float3 stained = lerp(skin, lerp(skin, float3(0.235, 0.130, 0.066), 0.78), stain);
-stained = lerp(stained, film * float3(0.72, 0.56, 0.40), silt * 0.85);
+stained = lerp(stained, film * float3(0.56, 0.42, 0.29), silt * 0.85);
 stained = lerp(stained, stained * 0.35 + film * 0.62, saturate(thin) * 0.86);
 float3 c = lerp(stained, mud, cover * 0.94);
 c *= lerp(0.26, 1.0, STEP(p.z, 2, 56)) * lerp(0.24, 1.0, STEP(VN.z, -0.95, 0.50));
@@ -205,11 +205,11 @@ float3 washed = skin * lerp(0.45, 1.25, Hair.x) + float3(0.02, 0.018, 0.014) * H
 c = lerp(c, lerp(washed, muddy, STEP(hold, 0.15, 0.75)), strand);
 n *= 1 - strand;
 Normal = normalize(float3(n, 1));
-float rs = max(0.33, 0.80 * orm.g * (1 - 0.55 * wet) * lerp(0.90, 1.15, hairs) * lerp(0.9, 1.1, spots));
+float rs = max(0.27, 0.80 * orm.g * (1 - 0.55 * wet) * lerp(0.90, 1.15, hairs) * lerp(0.9, 1.1, spots));
 float rm = lerp(0.78, 0.42, wet * wet) * RAMP(m.g, 0, 1, 1.1, 0.85);
 Rough = lerp(rs, rm, cover);
 Scatter = saturate((1 - cover) * SkinScatter);
-Spec = lerp(0.42, 0.30, cover);
+Spec = lerp(0.47, 0.34, cover);
 AO = orm.r;
 return c;
 """
@@ -285,7 +285,7 @@ float pool = STEP(Texture2DSample(Noise, NoiseSampler, xy * 0.16 + 0.55).g, 0.40
 // Between the pools the film has drained: damp concrete with a satin sheen. Where nobody hoses it is nearly dry and matte.
 float drained = (1 - pool) * STEP(broad * 0.55 + fine * 0.25 + grit * 0.20, 0.40, 0.90) * (1 - STEP(w.g, 0.1, 0.8));
 float dry = STEP(Bank * 0.9 + mid * 0.35 + broad * 0.25 - w.g, 0.80, 1.20);
-float r = (arm.g * 0.05 + 0.02) * lerp(1.2, 0.55, pool) + cover * lerp(0.0, 0.03, thick);
+float r = (arm.g * 0.06 + 0.055) * lerp(1.2, 0.55, pool) + cover * lerp(0.0, 0.03, thick);
 r = lerp(r, lerp(0.05, 0.11, arm.g), drained * 0.7);
 r = lerp(r, 0.05, run * 0.7);
 r = lerp(r, 0.80, dry * (1 - run));
@@ -557,7 +557,7 @@ def main():
     build("M_Straw", STRAW, dict(UV=UV0, Shade=VCOLOR, Seed=WORLD), {"Rough": ("ROUGHNESS", 1)}, two_sided=True, used_with_instanced_static_meshes=True, **solid)
     build("M_Clod", CLOD, dict(UV=UV0, World=WORLD, Noise=noise, BC=tex("T_brown_mud_02_Diffuse"), ARM=tex("T_brown_mud_02_arm"), N=tex("T_brown_mud_02_nor_gl")), std, used_with_instanced_static_meshes=True, **solid)
     build("M_Roof", ROOF, dict(UV=UV0, Noise=noise), mr, two_sided=True, **solid)
-    build("M_Tarp", TARP, dict(UV=UV0, Noise=noise, Light=800.0), {"Rough": ("ROUGHNESS", 1), "Glow": ("EMISSIVE_COLOR", 3)}, two_sided=True, **solid)
+    build("M_Tarp", TARP, dict(UV=UV0, Noise=noise, Light=480.0), {"Rough": ("ROUGHNESS", 1), "Glow": ("EMISSIVE_COLOR", 3)}, two_sided=True, **solid)
     for name, clean, dirty, rough, metal in (("M_HosePVC", (0.36, 0.29, 0.20), (0.075, 0.050, 0.028), 0.42, 0.0), ("M_PipeGrey", (0.15, 0.17, 0.19), (0.050, 0.040, 0.030), 0.36, 0.0),
                                              ("M_ClampSteel", (0.48, 0.47, 0.45), (0.13, 0.070, 0.038), 0.36, 0.95)):
         build(name, HOSE, dict(UV=UV0, Noise=noise, Clean=(*clean, 1.0), Dirty=(*dirty, 1.0), RoughBase=rough, MetalBase=metal), mr, **solid)
@@ -576,7 +576,7 @@ def main():
     if FILTER in "M_Phone":
         shot = lambda i: [unreal.MaterialExpressionSceneTexture, {"scene_texture_id": getattr(unreal.SceneTextureId, f"PPI_POST_PROCESS_INPUT{i}"), "pin": "Color"}]
         build("M_Phone", PHONE, dict(UV=UV0, Shot0=shot(0), Shot1=shot(1), Eye=unreal.MaterialExpressionEyeAdaptation, Noise=noise, Grains=tex("T_Grain"),
-                                     Barrel=0.035, Fringe=0.9, Sharpen=0.35, Dirt=1.0, Vignette=0.30, White=(1.030, 1.0, 0.950, 1.0), Contrast=1.86, Saturation=1.22, Black=0.005, Grain=0.05),
+                                     Barrel=0.035, Fringe=0.9, Sharpen=0.35, Dirt=1.0, Vignette=0.30, White=(1.030, 1.0, 0.950, 1.0), Contrast=1.86, Saturation=1.22, Black=0.030, Grain=0.05),
               {}, "EMISSIVE_COLOR", material_domain=D.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER)
     print("FAILED", FAILED)
 

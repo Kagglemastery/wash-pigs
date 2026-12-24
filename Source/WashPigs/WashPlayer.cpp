@@ -182,7 +182,7 @@ void AWashPlayer::Tick(float DeltaTime)
 	// The hose is in the other hand, low on the right, and follows the aim more loosely than the eyes.
 	HoseAim = FMath::RInterpTo(HoseAim, Aim, DeltaTime, 14.f);
 	const FQuat Hand = FQuat(FMath::Lerp(View, HoseAim, 0.35f));
-	const FVector Grip = Eye + Hand.RotateVector(FVector(62.f + 1.5f * Noise(1.1f, 61.f) - 2.f * Kick, 21.f + 2.f * Noise(0.9f, 67.f) + 13.f * Noise(0.27f, 83.f), -22.5f + 2.f * Noise(1.0f, 71.f) + 8.f * Noise(0.33f, 89.f) + 0.5f * Kick * Noise(17.f, 73.f)));
+	const FVector Grip = Eye + Hand.RotateVector(FVector(62.f + 1.5f * Noise(1.1f, 61.f) - 2.f * Kick, 21.f + 2.f * Noise(0.9f, 67.f) + 13.f * Noise(0.27f, 83.f), -20.5f + 2.f * Noise(1.0f, 71.f) + 5.f * Noise(0.33f, 89.f) + 0.5f * Kick * Noise(17.f, 73.f)));
 	const float Range = FMath::Clamp(Eye.Z / FMath::Max(0.12f, FMath::Sin(FMath::DegreesToRadians(-HoseAim.Pitch))), 120.f, 900.f);
 	FVector To = Eye + HoseAim.Vector() * Range;
 	const float Flight = FVector::Dist(To, Grip) / 1700.f;

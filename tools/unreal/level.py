@@ -165,7 +165,7 @@ def light():
     s.set_editor_property("light_color", unreal.Color(r=250, g=250, b=252, a=255))  # phone white balance
     fog = spawn(unreal.ExponentialHeightFog, (300, -450, 0), label="Haze", folder="Light").component
     # Sunlit haze outside, and the veil a phone lens lays over a bright background. It starts beyond the pen.
-    for k, v in dict(fog_density=0.05, fog_height_falloff=0.02, start_distance=1150.0, fog_max_opacity=0.03, fog_inscattering_luminance=unreal.LinearColor(260, 262, 235, 1)).items():
+    for k, v in dict(fog_density=0.05, fog_height_falloff=0.02, start_distance=1150.0, fog_max_opacity=0.01, fog_inscattering_luminance=unreal.LinearColor(260, 262, 235, 1)).items():
         fog.set_editor_property(k, v)
     fog.set_editor_property("enable_volumetric_fog", False)
     pp = spawn(unreal.PostProcessVolume, label="Phone", folder="Light")
@@ -176,7 +176,7 @@ def light():
     for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_apply_physical_camera_exposure=False,
                      auto_exposure_min_brightness=6.6, auto_exposure_max_brightness=9.0, auto_exposure_bias=0.0, auto_exposure_speed_up=2.2, auto_exposure_speed_down=1.3,
                      auto_exposure_low_percent=20.0, auto_exposure_high_percent=88.0,
-                     motion_blur_amount=0.24, motion_blur_max=5.0, motion_blur_target_fps=30, depth_of_field_fstop=11.0, depth_of_field_focal_distance=300.0, bloom_intensity=0.30,
+                     motion_blur_amount=0.24, motion_blur_max=5.0, motion_blur_target_fps=30, depth_of_field_fstop=5.0, depth_of_field_focal_distance=300.0, bloom_intensity=0.30,
                      lumen_final_gather_quality=1.0, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.0, lumen_max_reflection_bounces=1).items():
         try:
             p.set_editor_property("override_" + k, True)
