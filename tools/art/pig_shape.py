@@ -143,6 +143,24 @@ def reshape(ob):
     return w
 
 
+def sculpt(ob):
+    """After reshape(): the sculpted head and body. Vertex count, order and UVs stay the same."""
+    import pig_body, pig_head
+    e = edges(ob)
+    put(ob, pig_body.shape(pig_head.shape(coords(ob), e), e))
+
+
+def variant(ob, k):
+    """After finalize(): turn the average pig into body shape k."""
+    import pig_body
+    put(ob, pig_body.variant(coords(ob) / SCALE, k) * SCALE)
+
+
+def put(ob, p):
+    ob.data.vertices.foreach_set("co", p.astype("f4").ravel())
+    ob.data.update()
+
+
 def finalize(ob):
     p = coords(ob) * SCALE
     p[:, 2] -= p[:, 2].min()

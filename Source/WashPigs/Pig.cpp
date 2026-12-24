@@ -50,7 +50,7 @@ void APig::BeginPlay()
 	Super::BeginPlay();
 	Random.Initialize(GetTypeHash(GetFName()));
 	SetActorScale3D(FVector(Size));
-	Mesh->SetSkinnedAssetAndUpdate(Load<USkeletalMesh>(TEXT("/Game/Pig/SK_Pig")));
+	Mesh->SetSkinnedAssetAndUpdate(Load<USkeletalMesh>(Shape ? *FString::Printf(TEXT("/Game/Pig/SK_Pig_%d"), Shape) : TEXT("/Game/Pig/SK_Pig")));
 	Mesh->SetMaterial(0, Load<UMaterialInterface>(TEXT("/Game/Materials/M_Pig")));
 	Mesh->SetAnimInstanceClass(UPigAnim::StaticClass());
 	if (UPigAnim* Anim = Cast<UPigAnim>(Mesh->GetAnimInstance()))
@@ -405,7 +405,7 @@ FVector APig::ToRest(FName Bone, const FVector& World, bool bVector) const
 
 float APig::GetDirtAt(const FHitResult& Hit) const
 {
-	const FVector P = ToRest(Hit.BoneName, Hit.ImpactPoint);
+	const FVector P = FSkinFlow::ToBase(ToRest(Hit.BoneName, Hit.ImpactPoint), Shape);
 	float Best = TNumericLimits<float>::Max(), Wash = 1.f;
 	for (int32 i = 0; i < Paint->Samples.Num(); ++i)
 	{
@@ -442,7 +442,7 @@ void APig::OnWater(const FHitResult& Hit, const FVector& Direction, float Amount
 	// The jet scours a hard-edged spot no wider than itself. The rest of the work is done by the water running off.
 	FVector Normal;
 	FWashBrush B;
-	const FVector At = ToRest(Hit.BoneName, Hit.ImpactPoint);
+	const FVector At = FSkinFlow::ToBase(ToRest(Hit.BoneName, Hit.ImpactPoint), Shape);
 	B.Position = FSkinFlow::Snap(At, Normal);
 	B.Radius = 5.2f / Size;
 	B.Wash = 34.f * Amount;

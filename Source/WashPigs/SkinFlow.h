@@ -15,6 +15,10 @@ public:
 		float Silt;
 	};
 
+	static constexpr int32 Shapes = 3;
+
+	/** Moves a rest-space point on body shape 1 or 2 to the same spot of skin on shape 0, where all paint and water live. */
+	static FVector ToBase(const FVector& P, int32 Shape);
 	/** The closest point of the skin and its normal. */
 	static FVector Snap(const FVector& P, FVector& Normal);
 	/** Water lands. Direction is the jet's, Dirt how muddy the spot is, Amount the share of the jet times seconds. */

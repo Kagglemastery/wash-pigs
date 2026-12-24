@@ -11,16 +11,17 @@ Aim the hose, spray, mud breaks up in ragged patches, brown water runs off, pink
 | Player | First-person character at phone height (1.7 m eye, standing on the pen's kerb). Spring-lagged handheld sway, 66 degree FOV, 180 degree shutter blur. The hose lags behind the view. |
 | Water jet | `WaterSpray`, a CPU sprite simulation (no Niagara). Jet lumps fly ballistically, break up with distance and trace against the pen and the pigs. A hit makes splash strands, fine drops and mist, and washes the pig. |
 | Washing | Each pig owns a 1024 render target in its unique UVs. The jet scours a hard-edged spot. `SkinFlow` then runs rivulets over the rest-pose skin: thrown out by the jet, pulled downhill, slowed by bristles. They strip lanes, pick up silt and drip off. Up to 64 brushes a frame, 16 to a draw. |
-| Mud pattern | `T_Coat` from `make_fx.py`: combed, matted bristles lying along the body. It sets the mud colour, where skin shows through and which flecks wash off last. |
+| Mud pattern | `T_Pig_Mud` lays mud along the baked coat. Fine specks from `T_Coat` break its edges into pinpricks. A thin tan film lies under and around it and goes with the first water. |
 | Runoff | Target channels: R mud washed off, G wetness, B brown water. `M_WashFade` drains G and B ten times a second. |
-| Skin | `M_Pig`: a mud film over skin, plus 26,000 real bristles in the mesh that share the UVs of their root, so they are muddy or clean with the skin. Wetness lowers roughness. |
-| Pigs | `Pig`, one skeletal mesh and four clips (idle, walk, shake, sniff). On top, damped springs for head, spine, trunk, ears, tail and loose flesh, pushed by the jet, steps, turns and other pigs. Bodies that touch shove each other apart. Not a full ragdoll. `PigBodies` makes one collision hull per bone, so water hits the visible skin. |
+| Skin | `M_Pig`: a mud film over skin, plus 36,000 real bristles in the mesh that share the UVs of their root, so they are muddy or clean with the skin. Wetness lowers roughness. |
+| Pig sculpt | `pig_head.py` and `pig_body.py` reshape the source mesh (`shape`), add folds for the baked normal map (`detail`) and make three body shapes (`variant`). Vertex order and UVs never change. |
+| Pigs | `Pig`, three body shapes on one skeleton and four clips (idle, walk, shake, sniff). Paint and runoff live on shape 0: `FSkinFlow::ToBase` moves a hit on another shape to the same spot of skin. On top, damped springs for head, spine, trunk, ears, tail and loose flesh, pushed by the jet, steps, turns and other pigs. Bodies that touch shove each other apart. Not a full ragdoll. `PigBodies` makes one collision hull per bone, so water hits the visible skin. |
 | Pen | Nanite meshes from `tools/art/build_pen.py`. The floor material uses the `Sludge` vertex colour and a pooling mask. |
 | Light | Lumen with hardware ray tracing. `hausdorf_meadow` skylight, dark roof, missing roof sheets that make the glare patches, fixed exposure with a near-clipped exterior. |
 | Sound | The code plays `/Game/Audio/S_Spray`, `S_Grunt_00` to `S_Grunt_05` and `SA_Pen` if they exist. They do not exist yet, so the game is silent. |
 
 ## Budget
-Target 60 fps at 1080p on an RTX 3060 12GB, drawn at 75% and upscaled with TSR. Measured: 44 to 62 fps while spraying, depending on the view.
+Target 60 fps at 1080p on an RTX 3060 12GB, drawn at 75% and upscaled with TSR. Measured: 39 to 62 fps while spraying, depending on the view. Three of six runs on 2026-12-24 also dipped to 13 to 25 fps with the same build; cause not found.
 
 ## Order
 1. Pen and light. 2. Player and jet. 3. One pig washing. 4. Herd behaviour. 5. Sound and polish. Run `verify` after each.

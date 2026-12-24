@@ -61,18 +61,18 @@ def pen():
 
 
 def pigs():
-    sk = LIB.load_asset("/Game/Pig/SK_Pig")
+    shapes = [LIB.load_asset(f"/Game/Pig/{n}") for n in ("SK_Pig", "SK_Pig_1", "SK_Pig_2")]
 
-    def one(x, y, heading, size, wash, patch, tint, wanders, label):
+    def one(x, y, heading, size, wash, patch, tint, wanders, shape, label):
         a = spawn(unreal.Pig, (x, -y, 0), (0, heading - 90, 0), label, "Pigs")
-        a.get_component_by_class(unreal.SkeletalMeshComponent).set_skinned_asset_and_update(sk)  # shows the pig in the editor
-        for k, v in dict(size=size, start_wash=wash, patchiness=patch, tint=tint, wanders=wanders).items():
+        a.get_component_by_class(unreal.SkeletalMeshComponent).set_skinned_asset_and_update(shapes[shape])  # shows the pig in the editor
+        for k, v in dict(size=size, start_wash=wash, patchiness=patch, tint=tint, wanders=wanders, shape=shape).items():
             a.set_editor_property(k, v)
 
     for i, h in enumerate(HERD):
-        one(*h, True, f"Pig_{i:02d}")
+        one(*h, True, i % 3, f"Pig_{i:02d}")
     for i, (x, y, h, w) in enumerate(NEXT):
-        one(x, y, h, rng.uniform(1.05, 1.16), w, 0.4, rng.uniform(-0.5, 0.6), False, f"Neighbour_{i:02d}")
+        one(x, y, h, rng.uniform(1.05, 1.16), w, 0.4, rng.uniform(-0.5, 0.6), False, (i + 1) % 3, f"Neighbour_{i:02d}")
 
 
 def outside():
@@ -132,7 +132,7 @@ def light():
     for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=2.25,
                      motion_blur_amount=0.35, depth_of_field_fstop=2.8, depth_of_field_focal_distance=300.0, motion_blur_max=4.0, bloom_intensity=0.35, vignette_intensity=0.18, film_grain_intensity=0.12, sharpen=0.4,
                      lumen_final_gather_quality=1.0, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.0, lumen_max_reflection_bounces=1,
-                     color_saturation=unreal.Vector4(1.02, 1.02, 1.02, 1.0), color_contrast=unreal.Vector4(0.99, 0.99, 0.99, 1.0), color_offset=unreal.Vector4(0.0025, 0.0024, 0.0022, 0.0)).items():
+                     color_saturation=unreal.Vector4(1.02, 1.02, 1.02, 1.0), color_contrast=unreal.Vector4(0.95, 0.95, 0.95, 1.0), color_offset=unreal.Vector4(0.0062, 0.0056, 0.0046, 0.0)).items():
         try:
             p.set_editor_property("override_" + k, True)
             p.set_editor_property(k, v)
