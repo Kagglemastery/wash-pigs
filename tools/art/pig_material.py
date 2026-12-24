@@ -27,17 +27,20 @@ def pig_material(name="M_Pig", wash=0.0, wet=1.0, patch=0.0, offset=0.0):
     region.inputs["Scale"].default_value = 2.6
     w = g.m("ADD", wash, g.mul(g.add(region.outputs[0], -0.5), 4.5 * patch))
     left = g.m("SUBTRACT", thr, w)
-    cover = g.step(left, -0.03, 0.10)
+    # Two layers: a soft brown film that thins out gradually, and dark mud combed into the bristles.
+    cover = g.step(left, -0.10, 0.16)
     depth = g.mul(cover, g.step(left, 0.0, 0.45, 0.35, 1.0))
-    # Mud: khaki film over the skin, dark where it is combed into the bristles.
-    khaki = g.mix(thick, (0.200, 0.128, 0.066), (0.115, 0.072, 0.036))
-    mud = g.mix(g.mul(clump, 0.80), khaki, (0.040, 0.029, 0.016))
-    stained = g.mix(g.mul(g.step(left, -0.55, 0.02), 0.80), bc, g.mix(0.62, bc, (0.150, 0.088, 0.044)))
-    colour = g.mix(g.mul(cover, g.step(depth, 0.0, 0.6, 0.72, 0.97)), stained, mud)
+    caked = g.step(left, 0.30, 0.75)
+    film = g.mix(caked, g.mix(thick, (0.215, 0.118, 0.056), (0.130, 0.070, 0.033)), g.mix(thick, (0.300, 0.202, 0.102), (0.195, 0.124, 0.061)))
+    streak = g.mul(clump, g.step(left, -0.12, 0.30))
+    mud = g.mix(g.mul(streak, 0.78), film, (0.034, 0.021, 0.011))
+    stain = g.mul(g.step(left, -0.60, 0.05), 0.65)
+    stained = g.mix(stain, bc, g.mix(0.60, bc, (0.170, 0.080, 0.038)))
+    colour = g.mix(g.mul(cover, g.step(depth, 0.0, 0.7, 0.45, 0.97)), stained, mud)
     colour = g.mix(g.m("SUBTRACT", 1.0, ao), colour, (0.12, 0.05, 0.035))
     g.put(colour, b.inputs["Base Color"])
     r = g.mul(rough, 1.0 - 0.42 * wet)
-    g.put(g.add(g.mul(r, g.m("SUBTRACT", 1.0, cover)), g.mul(cover, 0.62 - 0.12 * wet, g.step(clump, 0, 1, 1.1, 0.8))), b.inputs["Roughness"])
+    g.put(g.add(g.mul(r, g.m("SUBTRACT", 1.0, cover)), g.mul(cover, 0.74 - 0.10 * wet, g.step(clump, 0, 1, 1.1, 0.85))), b.inputs["Roughness"])
     nm = g.node("ShaderNodeNormalMap")
     # The baked map is DirectX, Blender reads OpenGL.
     s = g.node("ShaderNodeSeparateColor", n).outputs

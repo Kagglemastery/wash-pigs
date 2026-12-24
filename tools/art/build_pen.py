@@ -232,13 +232,13 @@ def mat_floor():
     c = n.mix(crust, c, n.mix(1.0, mud, rgb(0.62, 0.48, 0.30), "MULTIPLY"))
     # Standing water: smooth where it pools, broken by trowel marks where the film is thin.
     pool = n.ramp(n.noise(0.7, 4, 0.5, distortion=0.4), 0.40, 0.60)
-    r = n.math("ADD", n.math("MULTIPLY", arm[1], 0.10), n.math("MULTIPLY", film, 0.12))
+    r = n.math("ADD", n.math("MULTIPLY", arm[1], 0.04), n.math("MULTIPLY", film, 0.08))
     r = n.math("ADD", n.math("MULTIPLY", r, n.math("SUBTRACT", 1.25, pool)), 0.035)
     r = n.math("ADD", r, n.math("MULTIPLY", crust, 0.35))
     nm = n.add("ShaderNodeNormalMap", uv_map="UVMap", ins={0: n.math("SUBTRACT", 1.0, n.math("MULTIPLY", pool, 0.75)),
                                                        1: n.tex("brushed_concrete_nor_gl.jpg", data=True)}).outputs[0]
     ripple = n.math("ADD", n.noise(34, 3, 0.5, (0.6, 1, 1), 0.8), n.math("MULTIPLY", n.noise(110, 2, 0.5), 0.3))
-    bump = n.add("ShaderNodeBump", ins={"Strength": 0.7, "Distance": 0.005, "Height": ripple, "Normal": nm}).outputs[0]
+    bump = n.add("ShaderNodeBump", ins={"Strength": 0.9, "Distance": 0.008, "Height": ripple, "Normal": nm}).outputs[0]
     return n.out(Base_Color=c, Roughness=r, Normal=bump, Specular_IOR_Level=0.5)
 
 
@@ -253,8 +253,8 @@ def mat_wall():
     streak = n.noise(3.5, 6, 0.6, (1, 1, 0.12))
     blotch = n.noise(1.6, 6, 0.62)
     grime = n.ramp(n.math("ADD", n.math("MULTIPLY", z, -0.55), n.math("ADD", streak, blotch)), 0.10, 0.85)
-    dry = n.mix(1.0, base, rgb(0.30, 0.262, 0.215), "MULTIPLY")
-    dark = n.mix(1.0, base, rgb(0.055, 0.048, 0.040), "MULTIPLY")
+    dry = n.mix(1.0, base, rgb(0.36, 0.285, 0.215), "MULTIPLY")
+    dark = n.mix(1.0, base, rgb(0.072, 0.054, 0.040), "MULTIPLY")
     c = n.mix(grime, dry, dark)
     c = n.mix(n.math("MULTIPLY", n.ramp(n.noise(5, 6, 0.65), 0.55, 0.72), n.ramp(z, 0.55, 0.0)), c, rgb(0.085, 0.055, 0.026))
     cap = n.ramp(up, 0.35, 0.8)  # hoof and hand wear keeps the top pale
@@ -325,7 +325,7 @@ def build():
     # Missing roof sheets make the narrow glare patches on the wet floor. The left eave is a blue tarp.
     roof = mat_roof()
     x0, x1, z = -1.6, 2 * W + 1.6, lambda x: 3.15 + 0.6 * (x + 1.6) / (2 * W + 3.2)
-    gaps = [(1.0, 1.9, 5.2, 8.2), (3.55, 4.35, 3.4, 6.6), (8.5, 9.4, 4.0, 7.5)]
+    gaps = [(0.7, 2.1, 4.6, 8.6), (3.3, 4.7, 3.0, 7.0), (8.5, 9.4, 4.0, 7.5)]
     cuts = sorted({x0, x1, *[v for g in gaps for v in g[:2]]})
     n = 0
     for a, b in zip(cuts, cuts[1:]):

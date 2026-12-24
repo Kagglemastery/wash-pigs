@@ -1,6 +1,6 @@
 """Look-development shot: pigs in the pen from the footage's viewpoint. Needs pig.blend and the baked textures.
 
-blender -b --factory-startup -P tools/art/render_herd.py -- out.png [samples]
+blender -b --factory-startup -P tools/art/render_herd.py -- out.png [samples] [sky angle] [exposure]
 """
 import math, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
@@ -19,7 +19,8 @@ HERD = [
 
 
 def main():
-    out, samples = sys.argv[sys.argv.index("--") + 1], int((sys.argv[sys.argv.index("--") + 2:] or [96])[0])
+    args = sys.argv[sys.argv.index("--") + 1:]
+    out, samples, sky, exposure = args + ["96", "220", "1.8"][len(args) - 1:]
     bpy.ops.wm.open_mainfile(filepath=str(pen.ROOT / "SourceArt/pig/pig.blend"))
     s = bpy.context.scene
     ob, rig = bpy.data.objects["SK_Pig"], bpy.data.objects["Armature"]
@@ -40,9 +41,9 @@ def main():
     for p in herd:
         s.collection.objects.link(p)
     pen.build()
-    pen.light(s, rot=120)
+    pen.light(s, rot=float(sky))
     pen.camera(s)
-    pen.render(s, out, samples, 2.25)
+    pen.render(s, out, int(samples), float(exposure))
 
 
 main()

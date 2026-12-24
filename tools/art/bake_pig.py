@@ -103,12 +103,17 @@ def fields(g):
     f["clump"] = strands(420, 46, 3, 0.4)
     # Skin folds: behind the shoulder, round the neck, and at the knees and hocks.
     fold = g.node("ShaderNodeTexWave", wave_type="BANDS", bands_direction="Y")
-    for k, v in (("Vector", g.pos), ("Scale", 19.0), ("Distortion", 9.0), ("Detail", 4.0), ("Detail Scale", 2.2)):
+    for k, v in (("Vector", g.pos), ("Scale", 19.0), ("Distortion", 3.2), ("Detail", 3.0), ("Detail Scale", 1.3)):
         g.put(v, fold.inputs[k])
     shoulder = g.mul(g.step(g.y, -0.27, -0.23), g.step(g.y, -0.10, -0.19), g.step(g.z, 0.26, 0.34), g.step(g.z, 0.56, 0.42))
     neck = g.mul(g.step(g.y, -0.60, -0.55), g.step(g.y, -0.42, -0.50), g.step(g.z, 0.58, 0.46))
     knee = g.mul(leg, g.step(g.z, 0.06, 0.10), 0.5)
-    f["folds"] = g.mul(g.m("POWER", fold.outputs[1], 2.5), g.step(g.noise(17, 3), 0.40, 0.62), g.m("MAXIMUM", g.m("MAXIMUM", shoulder, g.mul(neck, 0.8)), knee))
+    f["folds"] = g.mul(g.m("POWER", fold.outputs[1], 2.5), g.step(g.noise((14, 26, 9), 3), 0.36, 0.60), g.m("MAXIMUM", g.m("MAXIMUM", shoulder, g.mul(neck, 0.8)), knee))
+    lane = g.noise((90, 7, 150), 2, 0.5, 1.2)
+    f["scratch"] = g.mul(g.step(g.m("ABSOLUTE", g.add(lane, -0.5)), 0.012, 0.004), g.step(g.noise(10, 3), 0.58, 0.66), f["hairy"], g.m("SUBTRACT", 1.0, leg))
+    # Broad soft creases where the skin hangs: flank, brisket and thigh.
+    crease = g.noise((20, 75, 14), 4, 0.6, 1.0)
+    f["crease"] = g.mul(g.step(g.m("ABSOLUTE", g.add(crease, -0.5)), 0.07, 0.0), g.step(g.z, 0.60, 0.40), f["hairy"], g.step(g.noise(6, 3), 0.42, 0.60))
     f["pores"] = g.noise(900, 2)
     f["belly"] = belly
     return f
@@ -119,8 +124,12 @@ def skin_colour(g, f):
     c = g.mix(g.step(big, 0.35, 0.65), (0.53, 0.235, 0.160), (0.61, 0.305, 0.215))
     c = g.mix(g.mul(g.step(mid, 0.50, 0.75), 0.45), c, (0.52, 0.165, 0.120))
     rosy = g.m("MAXIMUM", g.m("MAXIMUM", g.mul(f["ear"], 0.85), g.mul(f["snout"], 0.75)), g.m("MAXIMUM", g.mul(f["lid"], 0.75), g.mul(f["belly"], 0.4)))
+    # Blood-flushed areas over the hams, shoulders and flanks, then scratches from other pigs.
+    flush = g.mul(g.step(g.noise((6, 6, 8), 5, 0.62, 0.8), 0.50, 0.66), g.step(g.z, 0.70, 0.52))
+    c = g.mix(g.mul(flush, 0.34), c, (0.50, 0.125, 0.105))
+    c = g.mix(g.mul(f["scratch"], 0.55), c, (0.40, 0.075, 0.060))
     c = g.mix(rosy, c, (0.57, 0.185, 0.155))
-    c = g.mix(g.mul(f["folds"], 0.28), c, (0.42, 0.155, 0.110))
+    c = g.mix(g.m("MAXIMUM", g.mul(f["folds"], 0.38), g.mul(f["crease"], 0.16)), c, (0.42, 0.155, 0.110))
     c = g.mix(g.mul(g.step(f["fine"], 0.54, 0.68), f["hairy"], 0.42), c, (0.70, 0.47, 0.31))  # pale bristles
     c = g.mix(g.mul(g.step(f["clump"], 0.58, 0.74), f["hairy"], 0.22), c, (0.36, 0.19, 0.11))
     c = g.mix(g.mul(g.step(g.noise(70, 3), 0.70, 0.76), 0.55), c, (0.33, 0.12, 0.085))  # spots and scabs
@@ -129,7 +138,7 @@ def skin_colour(g, f):
     c = g.mix(f["hoof"], c, g.mix(g.noise((60, 60, 14), 4), (0.085, 0.060, 0.042), (0.26, 0.17, 0.105)))
     c = g.mix(f["nostril"], c, (0.10, 0.025, 0.020))
     big = g.step(g.noise((9, 5, 9), 5, 0.62), 0.32, 0.70)
-    c = g.node("ShaderNodeVectorMath", c, g.mix(big, (0.62, 0.42, 0.435), (0.80, 0.62, 0.65)), operation="MULTIPLY").outputs[0]
+    c = g.node("ShaderNodeVectorMath", c, g.mix(big, (0.70, 0.53, 0.56), (0.90, 0.78, 0.82)), operation="MULTIPLY").outputs[0]
     iris = g.ball(EYE, 0.0032, 0.0040)
     return g.mix(f["eye"], c, g.mix(iris, (0.085, 0.040, 0.020), (0.004, 0.003, 0.003)))
 
@@ -137,7 +146,7 @@ def skin_colour(g, f):
 def height(g, f):
     """Meters."""
     hair = g.mul(f["hairy"], g.add(g.mul(f["fine"], 0.00055), g.mul(f["clump"], 0.0011)))
-    skin = g.add(g.mul(f["pores"], 0.00016), g.mul(g.noise(140, 4, 0.6), 0.0007), g.mul(f["folds"], -0.0042))
+    skin = g.add(g.mul(f["pores"], 0.00016), g.mul(g.noise(140, 4, 0.6), 0.0007), g.mul(f["folds"], -0.0045), g.mul(f["crease"], -0.0016))
     return g.mul(g.add(hair, skin), g.m("SUBTRACT", 1.0, g.m("MAXIMUM", f["eye"], g.mul(f["hoof"], 0.6))))
 
 
@@ -147,8 +156,8 @@ def mud(g, f):
     hang = g.mul(g.step(g.z, 0.34, 0.08), 0.10)  # legs hold on longest
     back = g.mul(g.step(g.z, 0.52, 0.66), 0.05)
     face = g.mul(g.m("MAXIMUM", f["ear"], g.step(g.y, -0.58, -0.70)), -0.10)
-    grip = g.mul(g.add(f["clump"], -0.5), 0.75, f["hairy"])
-    speck = g.mul(g.step(g.noise(210, 2), 0.60, 0.68), 0.12)
+    grip = g.mul(g.add(f["clump"], -0.5), 0.38, f["hairy"])
+    speck = g.mul(g.step(g.noise(210, 2), 0.60, 0.68), 0.05)
     thick = g.step(g.add(g.noise(11, 5, 0.6), hang, back), 0.35, 0.72)
     clump = g.step(g.add(f["clump"], g.mul(g.add(f["fine"], -0.5), 0.6)), 0.38, 0.66)
     raw = g.m("MULTIPLY_ADD", g.add(patch, hang, back, face, grip, speck), 0.5, 0.05)
