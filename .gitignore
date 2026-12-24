@@ -1,0 +1,23 @@
+# Unreal
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+*.sln
+*.slnx
+.vs/
+
+# Local only
+.claude/settings.local.json
+*.blend[0-9]*
+__pycache__/
+ue-mcp.local.yml
+.ue-mcp/sources/
+
+# Restored by `npx ue-mcp@1.4.16 init`
+Plugins/UE_MCP_Bridge/
+
+# Third-party reference footage (public repo)
+/*.mp4
+/refs/

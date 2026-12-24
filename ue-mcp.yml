@@ -1,0 +1,16 @@
+ue-mcp:
+  version: 1
+  disable:
+    - demo
+    - networking
+    - conversation
+    - datasmith
+    - metahuman
+    - gas
+    - feedback
+  context:
+    strategy: lean
+  contentRoots:
+    - /Game/
+tasks: {}
+flows: {}
