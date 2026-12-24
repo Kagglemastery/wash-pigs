@@ -16,10 +16,15 @@ class WASHPIGS_API APen : public AActor
 public:
 	APen();
 
-	/** Water landed. Returns how dirty the floor is there. */
 	/** How much of the floor starts scoured, 0 to 1. */
 	void SetStartWash(float Wash);
+	/** Water landed. Returns how dirty the floor is there. */
 	float OnWater(const FHitResult& Hit, const FVector& Velocity, float Amount);
+
+	/** Brown water reached the floor. It spreads, creeps downhill in crooked streams and pools in the hollows. */
+	void Runoff(const FVector& Place, float Dirt, float Amount);
+
+	virtual void Tick(float DeltaTime) override;
 
 	UPROPERTY(VisibleAnywhere, Category = "Pen")
 	TObjectPtr<UStaticMeshComponent> Floor;
@@ -29,4 +34,12 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+
+private:
+	struct FStream
+	{
+		FVector2D P, V;
+		float Radius, Silt, Left, Phase;
+	};
+	TArray<FStream> Streams;
 };

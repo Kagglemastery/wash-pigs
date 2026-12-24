@@ -3,7 +3,7 @@ import hashlib, json, pathlib, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "SourceArt" / "textures"
-TEXTURES = ["brushed_concrete", "dirty_concrete", "brown_mud_03", "concrete_wall_007", "grass_ground"]
+TEXTURES = ["brushed_concrete", "dirty_concrete", "brown_mud_03", "concrete_wall_007", "grass_ground", "concrete_wall_006", "rust_coarse_01", "brown_mud_02"]
 MAPS = ["Diffuse", "nor_gl", "arm", "Displacement"]
 HDRIS = ["hausdorf_meadow", "green_sanctuary"]  # sky light, backdrop
 MODELS = ["shrub_02", "fern_02", "grass_bermuda_01", "weed_plant_02"]  # view outside the pen

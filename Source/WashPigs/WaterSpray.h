@@ -24,6 +24,8 @@ public:
 	FVector HitPoint = FVector::ZeroVector;
 	float HitStrength = 0.f;
 	bool bHitPig = false;
+	/** How muddy the spot under the jet is, 0 to 1, smoothed. */
+	float HitDirt = 0.f;
 
 protected:
 	virtual void BeginPlay() override;
@@ -49,10 +51,13 @@ private:
 
 	void Emit(float DeltaTime, const FVector& Nozzle, const FVector& Direction);
 	void Splash(const FHitResult& Hit, const FVector& Velocity, float Dirt, float Scale);
+	/** Lumps of caked mud knocked off the coat. */
+	void Chip(const FHitResult& Hit, const FVector& Velocity, float Dirt);
 	void Add(const FParcel& P);
 	void Draw(const FVector& Eye);
 
 	TArray<FParcel> Parcels;
+	TWeakObjectPtr<class APen> Floor;
 	FRandomStream Random;
 	FVector LastNozzle = FVector::ZeroVector;
 	FVector LastDirection = FVector::ForwardVector;

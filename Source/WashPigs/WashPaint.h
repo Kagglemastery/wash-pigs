@@ -37,6 +37,9 @@ public:
 	TArray<FVector> Samples;
 	TArray<float> SampleWash;
 
+	/** Share of the brown water left after each tenth of a second. */
+	float Drain = 0.945f;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UTextureRenderTarget2D> Target;
 

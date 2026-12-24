@@ -29,7 +29,9 @@ void UWashPaint::Setup(FIntPoint Size, UMaterialInterface* Brush)
 	{
 		Brushes.Add(UMaterialInstanceDynamic::Create(Brush, this));
 	}
-	Fade = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_WashFade"));
+	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_WashFade")), this);
+	M->SetScalarParameterValue(TEXT("Drain"), Drain);
+	Fade = M;
 }
 
 void UWashPaint::Paint(const FWashBrush& Brush)

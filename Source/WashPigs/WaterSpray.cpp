@@ -1,6 +1,7 @@
 #include "WaterSpray.h"
 
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Pen.h"
 #include "Pig.h"
@@ -91,9 +92,9 @@ void UWaterSpray::Emit(float DeltaTime, const FVector& Nozzle, const FVector& Di
 			// Loose drops torn off the jet.
 			P.Kind = Drops;
 			P.Velocity += Random.GetUnitVector() * Random.FRandRange(20.f, 110.f);
-			P.Size = Random.FRandRange(3.f, 7.f);
-			P.Growth = 16.f;
-			P.Opacity = 0.55f;
+			P.Size = 0.8f + 3.2f * FMath::Square(Random.FRand());
+			P.Growth = 14.f;
+			P.Opacity = 0.45f;
 			P.Drag = 0.9f;
 		}
 		Add(P);
@@ -118,9 +119,18 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Age = 0.f;
 		P.Life = Random.FRandRange(0.25f, 0.8f);
 		const float Big = FMath::Pow(Random.FRand(), 5.f);
-		P.Size = 1.f + 3.5f * Big;
-		P.Growth = Random.FRandRange(5.f, 42.f);
-		P.Opacity = (0.12f + 0.88f * FMath::Square(Random.FRand())) * (1.f - 0.4f * Big);
+		P.Size = 0.55f + 4.6f * Big;
+		P.Growth = Random.FRandRange(3.f, 34.f);
+		P.Opacity = (0.06f + 0.80f * FMath::Cube(Random.FRand())) * (1.f - 0.4f * Big);
+		if (i == 0 && Random.FRand() < 0.35f)
+		{
+			// Fine drops are flung well clear of the impact and fill the air in front of the lens.
+			P.Velocity = (Ray + Random.GetUnitVector() * 0.8f + FVector(0, 0, 0.35f)).GetSafeNormal() * Speed * Random.FRandRange(0.12f, 0.42f) * Scale;
+			P.Life = Random.FRandRange(0.5f, 1.1f);
+			P.Size = Random.FRandRange(0.4f, 1.1f);
+			P.Growth = 1.f;
+			P.Opacity = Random.FRandRange(0.35f, 0.9f);
+		}
 		P.Drag = 1.5f;
 		P.Spin = 0.f;
 		P.Dirt = Dirt * Random.FRandRange(0.4f, 1.f);
@@ -128,15 +138,15 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.RandRange(0, 3);
 		Add(P);
 	}
-	if (Random.FRand() < 0.10f)
+	if (Random.FRand() < 0.15f)
 	{
 		// The crown: a fan of streaks rooted at the impact. It shoots out and tears apart within a few frames.
 		FParcel P;
 		P.Position = Hit.ImpactPoint + Normal * 1.f;
 		P.Velocity = Ray * Speed * Random.FRandRange(0.12f, 0.55f);
 		P.Age = 0.f;
-		P.Life = Random.FRandRange(0.05f, 0.13f);
-		P.Size = Random.FRandRange(5.f, 9.f);
+		P.Life = Random.FRandRange(0.05f, 0.15f);
+		P.Size = Random.FRandRange(4.f, 11.f);
 		P.Growth = Random.FRandRange(0.45f, 1.3f);	// width of the fan against its length
 		P.Opacity = Random.FRandRange(0.5f, 1.f);
 		P.Drag = 0.f;
@@ -155,15 +165,15 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Life = Random.FRandRange(0.8f, 2.6f);
 		P.Size = Random.FRandRange(6.f, 16.f);
 		P.Growth = Random.FRandRange(16.f, 60.f);
-		P.Opacity = 0.012f + 0.065f * FMath::Square(Random.FRand());
+		P.Opacity = 0.010f + 0.042f * FMath::Square(Random.FRand());
 		P.Drag = 2.4f;
 		P.Spin = Random.FRandRange(0.f, 6.28f);
 		P.Dirt = Dirt * 0.15f;
 		P.Kind = Mist;
-		P.Cell = Random.RandRange(0, 7);
+		P.Cell = Random.FRand() < 0.4f ? Random.RandRange(0, 3) : Random.RandRange(4, 7);
 		if (P.Cell > 3)
 		{
-			P.Opacity = Random.FRandRange(0.10f, 0.28f);
+			P.Opacity = Random.FRandRange(0.04f, 0.13f);
 			P.Life *= 0.5f;
 			P.Size = Random.FRandRange(4.f, 9.f);
 			P.Growth = Random.FRandRange(8.f, 22.f);
@@ -173,11 +183,30 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 			// A few large, faint puffs make the haze that hangs over the pigs.
 			P.Size = Random.FRandRange(18.f, 34.f);
 			P.Growth = Random.FRandRange(25.f, 50.f);
-			P.Opacity = 0.034f;
+			P.Opacity = 0.020f;
 			P.Life *= 1.5f;
 		}
 		Add(P);
 	}
+}
+
+void UWaterSpray::Chip(const FHitResult& Hit, const FVector& Velocity, float Dirt)
+{
+	const FVector Normal = Hit.ImpactNormal, Slide = FVector::VectorPlaneProject(Velocity.GetSafeNormal(), Normal);
+	FParcel P;
+	P.Position = Hit.ImpactPoint + Normal * 1.5f + Random.GetUnitVector() * 3.f;
+	P.Velocity = (Normal * Random.FRandRange(0.4f, 1.1f) + Slide * Random.FRandRange(0.1f, 0.9f) + Random.GetUnitVector() * 0.45f) * Random.FRandRange(70.f, 260.f);
+	P.Age = 0.f;
+	P.Life = 1.2f;
+	P.Size = 0.6f + 2.1f * FMath::Pow(Random.FRand(), 3.f);
+	P.Growth = 0.f;
+	P.Opacity = 1.f;
+	P.Drag = 0.5f;
+	P.Spin = 0.f;
+	P.Dirt = 1.f;
+	P.Kind = Drops;
+	P.Cell = Random.RandRange(0, 3);
+	Add(P);
 }
 
 void UWaterSpray::Drip(const FVector& Position, float Dirt)
@@ -209,9 +238,9 @@ void UWaterSpray::Shed(const FVector& Center, const FVector& Extent, float Amoun
 		P.Velocity = Out * Random.FRandRange(80.f, 330.f);
 		P.Age = 0.f;
 		P.Life = Random.FRandRange(0.3f, 0.7f);
-		P.Size = Random.FRandRange(4.f, 10.f);
-		P.Growth = 22.f;
-		P.Opacity = 0.7f;
+		P.Size = 1.f + 4.5f * FMath::Square(Random.FRand());
+		P.Growth = 16.f;
+		P.Opacity = 0.6f;
 		P.Drag = 1.2f;
 		P.Spin = 0.f;
 		P.Dirt = 0.25f;
@@ -279,6 +308,10 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 		}
 		else if (!bDead && P.Kind == Drops && P.Position.Z < 1.f)
 		{
+			if (P.Dirt > 0.1f && Floor.IsValid() && Random.FRand() < 0.5f)
+			{
+				Floor->Runoff(P.Position, P.Dirt, 0.4f);
+			}
 			bDead = true;
 		}
 		if (bDead)
@@ -296,6 +329,16 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 			Dirt = Pig->GetDirtAt(Hit);
 			Pig->OnWater(Hit, H.Value.Velocity.GetSafeNormal(), Amount * 1.25f);
 			bHitPig = true;
+			HitDirt = FMath::Lerp(HitDirt, Dirt, 0.04f);
+			if (Random.FRand() < 0.30f * FMath::Square(Dirt))
+			{
+				Chip(Hit, H.Value.Velocity, Dirt);
+			}
+			// Most of the water sheets down the pig and pours off underneath it.
+			if (Floor.IsValid() && Random.FRand() < 0.10f)
+			{
+				Floor->Runoff(FVector(FVector2D(Hit.ImpactPoint) + FVector2D(Random.GetUnitVector()) * 26.f, 0.f), Dirt, 1.f);
+			}
 		}
 		else if (APen* Pen = Cast<APen>(Hit.GetActor()))
 		{
@@ -311,6 +354,10 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 		HitStrength = FMath::Min(1.f, Hits.Num() * 1.2f / (JetRate * DeltaTime));
 	}
 
+	if (!Floor.IsValid())
+	{
+		Floor = *TActorIterator<APen>(GetWorld());
+	}
 	if (!bWasOn || FVector::Dist(LastNozzle, Nozzle) > 100.f)
 	{
 		LastNozzle = Nozzle;
@@ -344,7 +391,7 @@ void UWaterSpray::Draw(const FVector& Eye)
 		{
 			Along = Seen > 1.f ? Along / Seen : FVector::CrossProduct(ToEye, FVector::RightVector).GetSafeNormal();
 			Side = FVector::CrossProduct(ToEye, Along);
-			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : 0.27f);
+			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : P.Dirt > 0.99f ? 0.08f : 0.14f + 0.20f * FMath::Frac(P.Life * 97.f));
 			Alpha *= FMath::Clamp((P.Life - P.Age) / (P.Life * 0.4f), 0.f, 1.f);
 			if (P.Kind == Jet)
 			{

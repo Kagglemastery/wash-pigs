@@ -20,6 +20,7 @@
 #include "Pig.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "UnrealClient.h"
 #include "WaterSpray.h"
@@ -45,13 +46,41 @@ AWashPlayer::AWashPlayer()
 	SpraySound = CreateDefaultSubobject<UAudioComponent>(TEXT("SpraySound"));
 	SpraySound->SetupAttachment(Hose);
 	SpraySound->bAutoActivate = false;
+	const auto Add = [this](const TCHAR* Name)
+	{
+		UAudioComponent* Sound = CreateDefaultSubobject<UAudioComponent>(Name);
+		Sound->SetupAttachment(RootComponent);
+		Sound->SetUsingAbsoluteLocation(true);
+		Sound->bAutoActivate = false;
+		return Sound;
+	};
+	SkinSound = Add(TEXT("SkinSound"));
+	MudSound = Add(TEXT("MudSound"));
+	FloorSound = Add(TEXT("FloorSound"));
+	BarnSound = Add(TEXT("BarnSound"));
 }
 
 void AWashPlayer::BeginPlay()
 {
 	Super::BeginPlay();
 	Hose->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Pen/SM_HoseNozzle")));
-	SpraySound->SetSound(LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Spray"), nullptr, LOAD_NoWarn | LOAD_Quiet));
+	USoundAttenuation* Pen = LoadObject<USoundAttenuation>(nullptr, TEXT("/Game/Audio/SA_Pen"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	const auto Start = [Pen](UAudioComponent* Sound, const TCHAR* Path, bool bPlaced, float Volume)
+	{
+		if (USoundBase* Loop = LoadObject<USoundBase>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			Sound->SetSound(Loop);
+			Sound->AttenuationSettings = bPlaced ? Pen : nullptr;
+			Sound->bAllowSpatialization = bPlaced;
+			Sound->SetVolumeMultiplier(Volume);
+			Sound->Play(FMath::FRandRange(0.f, 5.f));
+		}
+	};
+	Start(SpraySound, TEXT("/Game/Audio/S_Spray"), true, 0.001f);
+	Start(SkinSound, TEXT("/Game/Audio/S_HitSkin"), true, 0.001f);
+	Start(MudSound, TEXT("/Game/Audio/S_HitMud"), true, 0.001f);
+	Start(FloorSound, TEXT("/Game/Audio/S_HitFloor"), true, 0.001f);
+	Start(BarnSound, TEXT("/Game/Audio/S_Barn"), false, 1.f);
 	Feet = GetActorLocation();
 	Feet.Z = 0.f;
 	Aim = Facing = View = HoseAim = FRotator(-20.f, GetActorRotation().Yaw, 0.f);
@@ -70,9 +99,9 @@ void AWashPlayer::ReadInput(float DeltaTime)
 	Aim.Pitch = FMath::Clamp(Aim.Pitch + Y * 1.6f + PC->GetInputAnalogKeyState(EKeys::Gamepad_RightY) * 80.f * DeltaTime, -75.f, 35.f);
 	// The hose swings freely inside the picture. The phone follows once it nears the edge, and slowly settles on it.
 	const float YawGap = FMath::FindDeltaAngleDegrees(Facing.Yaw, Aim.Yaw), PitchGap = Aim.Pitch - Facing.Pitch;
-	const float Settle = 1.f - FMath::Exp(-0.55f * DeltaTime);
-	Facing.Yaw += YawGap - FMath::Clamp(YawGap, -15.f, 15.f) + FMath::Clamp(YawGap, -15.f, 15.f) * Settle;
-	Facing.Pitch += PitchGap - FMath::Clamp(PitchGap, -9.f, 9.f) + FMath::Clamp(PitchGap, -9.f, 9.f) * Settle;
+	const float Settle = 1.f - FMath::Exp(-0.95f * DeltaTime);
+	Facing.Yaw += YawGap - FMath::Clamp(YawGap, -12.f, 12.f) + FMath::Clamp(YawGap, -12.f, 12.f) * Settle;
+	Facing.Pitch += PitchGap - FMath::Clamp(PitchGap, -7.f, 7.f) + FMath::Clamp(PitchGap, -7.f, 7.f) * Settle;
 	const auto Key = [PC](const FKey& Plus, const FKey& Minus) { return float(PC->IsInputKeyDown(Plus)) - float(PC->IsInputKeyDown(Minus)); };
 	FVector Move(Key(EKeys::W, EKeys::S) + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY), Key(EKeys::D, EKeys::A) + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX), 0.f);
 	Move = FRotator(0, Facing.Yaw, 0).RotateVector(Move.GetClampedToMaxSize(1.f)) * 125.f;
@@ -116,6 +145,8 @@ void AWashPlayer::Drive(const FVector& Eye, const FVector& LookAt, const FVector
 	if (bCut)
 	{
 		View = Facing;
+		Swing = FVector2D::ZeroVector;
+		Lean = 0.f;
 		HoseAim = Aim;
 	}
 }
@@ -136,11 +167,11 @@ void AWashPlayer::Tick(float DeltaTime)
 
 	// A phone held in one hand: it trails the aim a little, drifts, trembles, and shakes with the hose's push.
 	const auto Noise = [this](float Rate, float Offset) { return FMath::PerlinNoise1D(Clock * Rate + Offset); };
-	View = FMath::RInterpTo(View, Facing, DeltaTime, 9.f);
+	FollowAim(DeltaTime);
 	FRotator Shake;
-	Shake.Pitch = 1.9f * Noise(0.62f, 3.1f) + (1.05f + 0.5f * Kick) * Noise(3.7f, 9.4f) + (0.20f + 0.16f * Kick) * Noise(9.f, 1.7f) + 0.55f * Walk * FMath::Sin(Stride * UE_TWO_PI * 2.f);
-	Shake.Yaw = 2.1f * Noise(0.53f, 17.3f) + (1.0f + 0.5f * Kick) * Noise(3.2f, 23.9f) + (0.20f + 0.16f * Kick) * Noise(8.3f, 5.2f) + 0.45f * Walk * FMath::Sin(Stride * UE_TWO_PI);
-	Shake.Roll = 2.4f + 5.5f * Noise(0.41f, 31.7f) + 1.9f * Noise(2.6f, 37.7f) + 0.6f * Walk * FMath::Sin(Stride * UE_TWO_PI + 0.6f);
+	Shake.Pitch = 1.5f * Noise(0.62f, 3.1f) + (1.05f + 0.5f * Kick) * Noise(3.7f, 9.4f) + (0.20f + 0.16f * Kick) * Noise(9.f, 1.7f) + 0.55f * Walk * FMath::Sin(Stride * UE_TWO_PI * 2.f);
+	Shake.Yaw = 1.6f * Noise(0.53f, 17.3f) + (1.0f + 0.5f * Kick) * Noise(3.2f, 23.9f) + (0.20f + 0.16f * Kick) * Noise(8.3f, 5.2f) + 0.45f * Walk * FMath::Sin(Stride * UE_TWO_PI);
+	Shake.Roll = 1.8f + Lean + 3.6f * Noise(0.41f, 31.7f) + 1.4f * Noise(2.6f, 37.7f) + 0.6f * Walk * FMath::Sin(Stride * UE_TWO_PI + 0.6f);
 	const FQuat Look = FQuat(View) * FQuat(Shake);
 	FVector Eye = bScripted ? ScriptEye : Feet + FVector(0, 0, EyeHeight);
 	Eye += Look.RotateVector(FVector(1.2f * Noise(0.6f, 41.f), 1.8f * Noise(0.5f, 47.f), 1.5f * Noise(0.7f, 53.f)));
@@ -149,7 +180,7 @@ void AWashPlayer::Tick(float DeltaTime)
 	Camera->SetWorldLocationAndRotation(Eye, Look);
 
 	// The hose is in the other hand, low on the right, and follows the aim more loosely than the eyes.
-	HoseAim = FMath::RInterpTo(HoseAim, Aim, DeltaTime, 8.5f);
+	HoseAim = FMath::RInterpTo(HoseAim, Aim, DeltaTime, 14.f);
 	const FQuat Hand = FQuat(FMath::Lerp(View, HoseAim, 0.35f));
 	const FVector Grip = Eye + Hand.RotateVector(FVector(62.f + 1.5f * Noise(1.1f, 61.f) - 2.f * Kick, 21.f + 2.f * Noise(0.9f, 67.f), -21.5f + 2.f * Noise(1.0f, 71.f) + 0.5f * Kick * Noise(17.f, 73.f)));
 	const float Range = FMath::Clamp(Eye.Z / FMath::Max(0.12f, FMath::Sin(FMath::DegreesToRadians(-HoseAim.Pitch))), 120.f, 900.f);
@@ -160,20 +191,50 @@ void AWashPlayer::Tick(float DeltaTime)
 	Hose->SetWorldLocationAndRotation(Grip, FRotationMatrix::MakeFromXZ(Direction, FVector::UpVector).ToQuat());
 	Water->Simulate(DeltaTime, bSpray, Grip + Direction * 3.4f, Direction, Eye);
 
-	if (SpraySound->Sound)
+	Listen(DeltaTime, Eye);
+}
+
+/** The arm with the hose moves first. The phone hand is heavier: it starts late, swings after it and settles softly. */
+void AWashPlayer::FollowAim(float DeltaTime)
+{
+	constexpr float Pull = 7.5f, Damp = 0.88f;
+	const int32 Steps = FMath::Clamp(FMath::CeilToInt(DeltaTime * 120.f), 1, 12);
+	const float H = DeltaTime / Steps;
+	for (int32 i = 0; i < Steps; ++i)
 	{
-		if (bSpray && !SpraySound->IsPlaying())
+		const FVector2D Gap(FMath::FindDeltaAngleDegrees(View.Yaw, Facing.Yaw), FMath::FindDeltaAngleDegrees(View.Pitch, Facing.Pitch));
+		Swing += (Gap * Pull * Pull - Swing * 2.f * Damp * Pull) * H;
+		View.Yaw += Swing.X * H;
+		View.Pitch += Swing.Y * H;
+	}
+	// The wrist tips a little into a turn.
+	Lean = FMath::FInterpTo(Lean, FMath::Clamp(Swing.X * 0.05f, -2.6f, 2.6f), DeltaTime, 4.f);
+}
+
+/** Every loop runs all the time. Only the loudness changes, so nothing starts or stops with a click. */
+void AWashPlayer::Listen(float DeltaTime, const FVector& Eye)
+{
+	const float Hit = Water->HitStrength;
+	const auto Ease = [DeltaTime](UAudioComponent* Sound, float Target, float Rate)
+	{
+		if (Sound->Sound)
 		{
-			SpraySound->FadeIn(0.08f);
+			Sound->SetVolumeMultiplier(FMath::FInterpTo(Sound->VolumeMultiplier, FMath::Max(Target, 0.001f), DeltaTime, Rate));
 		}
-		else if (!bSpray && SpraySound->IsPlaying())
+	};
+	const float Dirt = FMath::Clamp(Water->HitDirt, 0.f, 1.f);
+	// Spraying into the open is a thin hiss. Against something close, the splash covers part of it.
+	Ease(SpraySound, bSpray ? 0.62f - 0.14f * Hit : 0.f, bSpray ? 14.f : 9.f);
+	SpraySound->SetPitchMultiplier(0.985f + 0.03f * FMath::PerlinNoise1D(Clock * 0.8f) + 0.02f * Kick);
+	Ease(SkinSound, Water->bHitPig ? Hit * (1.f - 0.75f * Dirt) : 0.f, 10.f);
+	Ease(MudSound, Water->bHitPig ? Hit * 1.15f * FMath::Sqrt(Dirt) : 0.f, 10.f);
+	Ease(FloorSound, Water->bHitPig ? 0.f : Hit * 0.9f, 10.f);
+	if (Hit > 0.f)
+	{
+		for (UAudioComponent* Sound : { SkinSound.Get(), MudSound.Get(), FloorSound.Get() })
 		{
-			SpraySound->FadeOut(0.18f, 0.f);
+			Sound->SetWorldLocation(FMath::VInterpTo(Sound->GetComponentLocation(), Water->HitPoint, DeltaTime, 18.f));
 		}
-		// Hitting something close is louder and brighter than spraying into the air.
-		const float Close = Water->HitStrength / (1.f + FVector::Dist(Eye, Water->HitPoint) / 350.f);
-		SpraySound->SetVolumeMultiplier(0.55f + 0.7f * Close);
-		SpraySound->SetPitchMultiplier(0.94f + 0.10f * Close + (Water->bHitPig ? -0.05f : 0.f));
 	}
 }
 

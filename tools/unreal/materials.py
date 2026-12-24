@@ -265,36 +265,74 @@ float3 wetcon = con * float3(0.060, 0.056, 0.053) * lerp(0.75, 1.3, mid);
 float3 sludge = lerp(SludgeThin.rgb, SludgeThick.rgb, thick) * lerp(0.88, 1.12, saturate(tone * 0.5)) * lerp(0.94, 1.05, fine);
 wetcon = lerp(wetcon, float3(0.16, 0.15, 0.135), STEP(Texture2DSample(Noise, NoiseSampler, xy * 3.7 + 0.2).b, 0.90, 0.985) * 0.8);
 float3 c = lerp(wetcon, sludge, cover * lerp(0.72, 0.96, thick));
+// Muddy water off the pigs: opaque brown where it gathers, thin and streaky at the edge.
+float run = STEP(w.b * 1.15 + (mid - 0.5) * 0.55 + (fine - 0.5) * 0.30, 0.10, 1.15);
+c = lerp(c, float3(0.025, 0.0160, 0.0090) * lerp(0.75, 1.2, fine), run * 0.88);
 c = lerp(c, mudc * float3(0.62, 0.48, 0.30), crust);
 // Water stands in the hollows and lies thin and broken elsewhere.
 float pool = STEP(Texture2DSample(Noise, NoiseSampler, xy * 0.16 + 0.55).g, 0.40, 0.66);
+// Between the pools the film has drained: damp concrete with a satin sheen. Where nobody hoses it is nearly dry and matte.
+float drained = (1 - pool) * STEP(broad * 0.55 + fine * 0.25 + grit * 0.20, 0.40, 0.90) * (1 - STEP(w.g, 0.1, 0.8));
+float dry = STEP(Bank * 0.9 + mid * 0.35 + broad * 0.25 - w.g, 0.80, 1.20);
 float r = (arm.g * 0.05 + 0.02) * lerp(1.2, 0.55, pool) + cover * lerp(0.0, 0.03, thick);
+r = lerp(r, lerp(0.12, 0.22, arm.g), drained * 0.8);
+r = lerp(r, 0.05, run * 0.7);
+r = lerp(r, 0.80, dry * (1 - run));
+c *= lerp(1.0, 1.45, dry * (1 - crust));
 Rough = saturate(r + crust * 0.35 + Dry);
 float t = Time;
 // Ripples a few centimeters long. The bias keeps them from blurring into a mirror further away.
-float2 r1 = Texture2DSampleBias(Ripple, RippleSampler, (xy + 0.35 * float2(mid, broad)) * float2(0.29, 0.70) + float2(0.013, 0.021) * t, 0.0).xy * 2 - 1;
-float2 r2 = Texture2DSampleBias(Ripple, RippleSampler, float2(xy.x * 0.94 + xy.y * 0.34, xy.y * 0.94 - xy.x * 0.34) * float2(0.52, 1.15) + float2(-0.031, 0.017) * t, 0.5).xy * 2 - 1;
-float2 n = (r1 * 0.95 + r2 * 0.55) * float2(0.4, 1.3) * Ripples * lerp(0.45, 1.35, STEP(mid * 0.6 + broad * 0.4, 0.25, 0.75));
-n += cn * lerp(0.22, 0.04, pool) * (1 - cover) + mudn * cover * lerp(0.03, 0.09, thick) + mudn * crust;
+float2 r1 = Texture2DSampleBias(Ripple, RippleSampler, (xy + 0.35 * float2(mid, broad)) * float2(0.17, 0.80) + float2(0.013, 0.021) * t, -0.7).xy * 2 - 1;
+float2 r2 = Texture2DSampleBias(Ripple, RippleSampler, float2(xy.x * 0.94 + xy.y * 0.34, xy.y * 0.94 - xy.x * 0.34) * float2(0.36, 1.45) + float2(-0.031, 0.017) * t, -0.3).xy * 2 - 1;
+float2 n = (r1 * 1.0 + r2 * 0.5) * float2(0.25, 1.35) * Ripples * lerp(0.7, 1.15, STEP(broad, 0.25, 0.75));
+n *= 1 - max(0.55 * drained, 0.9 * dry);
+n += cn * lerp(0.08 + 0.12 * drained + 0.7 * dry, 0.02, pool) * (1 - cover) + mudn * cover * lerp(0.03, 0.09, thick) + mudn * crust;
 Normal = normalize(VN + float3(n.x, n.y, 0));
 Spec = 0.5;
 return c;
 """
 
 WALL = """
-float3 base = lerp(Texture2DSample(BC, BCSampler, UV * 0.83).rgb, Texture2DSample(BC2, BC2Sampler, UV * 1.37).rgb * float3(1.9, 1.8, 1.65), STEP(Texture2DSample(Noise, NoiseSampler, UV * 0.23).r, 0.40, 0.62));
-float3 arm = Texture2DSample(ARM, ARMSampler, UV).rgb;
+// Two casts of the same scan at different scales, so its joints do not repeat along a wall.
+float pick = STEP(Texture2DSample(Noise, NoiseSampler, UV * 0.23).r, 0.42, 0.58);
+float2 uv2 = UV.yx * 0.71 + 0.37;
+float3 base = lerp(Texture2DSample(BC, BCSampler, UV).rgb, Texture2DSample(BC, BCSampler, uv2).rgb, pick);
+float3 arm = lerp(Texture2DSample(ARM, ARMSampler, UV).rgb, Texture2DSample(ARM, ARMSampler, uv2).rgb, pick);
+float2 n = lerp(Texture2DSample(N, NSampler, UV).xy, Texture2DSample(N, NSampler, uv2).yx, pick) * 2 - 1;
 float z = World.z * 0.01;
-float streak = Texture2DSample(Noise, NoiseSampler, float2(UV.x * 1.5, UV.y * 0.17)).g;
+float streak = Texture2DSample(Noise, NoiseSampler, float2(UV.x * 1.5, UV.y * 0.13)).g;
+float runs = Texture2DSample(Noise, NoiseSampler, float2(UV.x * 1.9, UV.y * 0.30) + 0.6).b;
 float blotch = Texture2DSample(Noise, NoiseSampler, UV * 0.55 + 0.4).r;
-float spat = Texture2DSample(Noise, NoiseSampler, UV * 1.7 + 0.2).g;
-float grime = STEP(streak * 0.5 + blotch * 0.55 - z * 0.42, -0.05, 0.62);
-float3 c = lerp(base * WallDry.rgb, base * WallDark.rgb, grime);
-c = lerp(c, float3(0.048, 0.038, 0.024), STEP(spat, 0.55, 0.95) * RAMP(z, 0.0, 0.75, 0.85, 0.0));
+float mid = Texture2DSample(Noise, NoiseSampler, UV * 1.3 + 0.15).g;
+float fine = Texture2DSample(Noise, NoiseSampler, UV * 5.1 + 0.2).b;
+// Damp climbs from the floor and runs down from splashes. Damp concrete is dark, the dry top is grey.
+float damp = STEP(streak * 0.45 + blotch * 0.60 + mid * 0.15 - z * 0.50, -0.14, 0.42);
+float3 c = base * lerp(WallDry.rgb, WallDamp.rgb, damp) * lerp(0.86, 1.10, fine);
+float wetrun = damp * STEP(runs * 0.65 + mid * 0.45 - z * 0.35, 0.25, 0.85);
+c *= lerp(1.0, 0.60, wetrun);
+// Hooves and years have knocked the render off along the foot of the wall, down to sandy mortar.
+float low = blotch * 0.55 + mid * 0.45 + (fine - 0.5) * 0.22;
+float flake = STEP(low - z * 1.35, 0.44, 0.48);
+float lip = STEP(low - z * 1.35, 0.395, 0.44) * (1 - flake);
+float3 mud = Texture2DSample(MudBC, MudBCSampler, UV * 1.7).rgb;
+float2 mudn = Texture2DSample(MudN, MudNSampler, UV * 1.7).xy * 2 - 1;
+c = lerp(c, dot(mud, 0.33) * float3(0.55, 0.42, 0.28), flake * 0.85) * (1 - 0.45 * lip);
+// Mud thrown up by feet and by the hose: drops of every size, crowded near the floor, each run a little downwards.
+float up = saturate(1 - z / 0.95);
+float2 sp = UV * float2(1.0, 0.72);
+float d1 = Texture2DSample(Noise, NoiseSampler, sp * 1.9 + 0.71).b, d2 = Texture2DSample(Noise, NoiseSampler, sp * 4.3 + 0.13).b, d3 = Texture2DSample(Noise, NoiseSampler, sp * 9.1 + 0.44).b;
+float cloud = STEP(blotch * 0.5 + mid * 0.5, 0.30, 0.65);
+float spat = max(max(STEP(d1, 1.0 - 0.30 * up * up * cloud, 1.03 - 0.30 * up * up * cloud), STEP(d2, 1.0 - 0.24 * up * cloud, 1.03 - 0.24 * up * cloud)), STEP(d3, 1.0 - 0.16 * up, 1.03 - 0.16 * up));
+float3 dirt = mud * float3(0.60, 0.46, 0.31) * lerp(0.75, 1.2, fine);
+c = lerp(c, dirt, spat * 0.92);
+// The top is rubbed pale and dusty.
 float cap = STEP(VN.z, 0.35, 0.8);
-c = lerp(c, base * float3(1.05, 1.0, 0.92), cap);
-Rough = saturate(arm.g - STEP(blotch, 0.35, 0.75) * RAMP(z, 0.1, 1.0, 0.42, 0.1));
-Normal = normalize(float3((Texture2DSample(N, NSampler, UV).xy * 2 - 1) * 1.2, 1));
+c = lerp(c, base * float3(2.5, 2.4, 2.25) * lerp(0.7, 1.1, mid), cap);
+float r = lerp(lerp(0.88, 0.60, damp), 0.40, wetrun) * lerp(0.85, 1.15, arm.g);
+r = lerp(r, 0.92, flake * (1 - damp * 0.3));
+Rough = saturate(lerp(lerp(r, 0.80, spat), 0.9, cap));
+n = n * lerp(1.3, 0.8, wetrun) + mudn * (flake * 1.3 + spat * 0.9);
+Normal = normalize(float3(n, 1));
 return c;
 """
 
@@ -306,10 +344,30 @@ return Texture2DSample(BC, BCSampler, UV).rgb * Tone.rgb;
 
 IRON = """
 float a = Texture2DSample(Noise, NoiseSampler, UV * 0.9).g, b = Texture2DSample(Noise, NoiseSampler, UV * 3.1).b;
-float rust = STEP(a, 0.25, 0.75);
-Metal = saturate(0.8 - rust);
-Rough = lerp(0.45, 0.85, rust);
-return lerp(float3(0.045, 0.043, 0.042), lerp(float3(0.10, 0.035, 0.013), float3(0.21, 0.085, 0.032), b), rust);
+float3 scan = Texture2DSample(BC, BCSampler, UV * 0.6).rgb;
+float3 arm = Texture2DSample(ARM, ARMSampler, UV * 0.6).rgb;
+// Handled spots are worn to dark metal, the rest is scale and loose rust.
+float rust = STEP(a * 0.7 + b * 0.3, 0.18, 0.42);
+Metal = saturate(0.85 - rust) * 0.9;
+Rough = lerp(0.38, saturate(arm.g * 1.15), rust);
+Normal = normalize(float3((Texture2DSample(N, NSampler, UV * 0.6).xy * 2 - 1) * 1.6 * rust, 1));
+return lerp(float3(0.045, 0.043, 0.042), scan * lerp(float3(0.22, 0.20, 0.19), float3(0.50, 0.46, 0.42), b), rust);
+"""
+
+STRAW = """
+float v = frac(sin(dot(floor(Seed.xy * 0.37), float2(12.9898, 78.233))) * 43758.5453);
+float3 c = lerp(float3(0.145, 0.100, 0.046), float3(0.050, 0.031, 0.015), saturate(Shade.r * 0.75 + v * 0.35));
+c *= lerp(0.55, 1.05, UV.x);
+Rough = lerp(0.35, 0.8, Shade.r);
+return c;
+"""
+
+CLOD = """
+float3 arm = Texture2DSample(ARM, ARMSampler, UV).rgb;
+float wet = STEP(Texture2DSample(Noise, NoiseSampler, World.xy * 0.004).g, 0.35, 0.65);
+Rough = lerp(arm.g, 0.24, wet * 0.8);
+Normal = normalize(float3((Texture2DSample(N, NSampler, UV).xy * 2 - 1) * 1.3, 1));
+return Texture2DSample(BC, BCSampler, UV).rgb * lerp(float3(0.62, 0.48, 0.33), float3(0.34, 0.26, 0.18), wet) * lerp(0.5, 1.0, arm.r);
 """
 
 ROOF = """
@@ -327,7 +385,7 @@ return c;
 """
 
 HOSE = """
-float dirt = STEP(Texture2DSample(Noise, NoiseSampler, UV * float2(1, 0.5)).g, 0.1, 1.1) * 0.55 + 0.25 * STEP(Texture2DSample(Noise, NoiseSampler, UV * 2.3).b, 0.3, 0.9);
+float dirt = STEP(Texture2DSample(Noise, NoiseSampler, UV * float2(1, 0.5)).g, 0.1, 0.8) * 0.60 + 0.40 * STEP(Texture2DSample(Noise, NoiseSampler, UV * 2.3).b, 0.3, 0.9);
 float f = Texture2DSample(Noise, NoiseSampler, UV * 4).b;
 Rough = lerp(RoughBase, 0.6, dirt) * lerp(0.8, 1.15, f);
 Metal = MetalBase * (1 - dirt * 0.7);
@@ -337,15 +395,69 @@ return lerp(Clean.rgb, Dirty.rgb, dirt);
 # ---------------------------------------------------------------- water in the air
 SPRAY = """
 float2 a = Texture2DSampleBias(Sheet, SheetSampler, UV, -1.0).rg;
+// Drops taper to points: a fast drop leaves a thin streak, never a bar.
+if (Data.g > 0.8) { float along = frac(UV.x * 4) * 2 - 1; a.x *= pow(saturate(1 - along * along), 1.5); }
 // Seen almost end on, a sprite falls back to a blurred copy of the sheet. This keeps its square outline from showing.
 float2 rim = min(frac(UV * 4), 1 - frac(UV * 4));
 a.x *= smoothstep(0.0, 0.16, min(rim.x + (Data.g > 0.5 && Data.g < 0.7 ? 0.05 : 0.0), rim.y));
 float soft = saturate((Behind - Depth) / (Data.g < 0.1 || (Data.g > 0.5 && Data.g < 0.7) ? 1.5 : max(4.0, Data.b * 32.0)));
 Opacity = saturate(a.x * Alpha) * soft;
-float3 c = lerp(Water.rgb, Brown.rgb, Data.r) * lerp(0.72, 1.12, a.y);
+float3 c = lerp(lerp(Water.rgb, Brown.rgb, saturate(Data.r * 1.2)), float3(0.055, 0.037, 0.019), smoothstep(0.93, 0.99, Data.r)) * lerp(0.72, 1.12, a.y);
 Glow = c * Light;
 return c;
 """
+
+# ---------------------------------------------------------------- the phone's lens, sensor and picture processing
+PHONE = """
+// Barrel distortion, scaled so the corners of the picture stay filled.
+float2 size = View.ViewSizeAndInvSize.xy;
+float2 q = UV * 2 - 1;
+float aspect = size.x / size.y;
+float r2 = dot(q * float2(aspect, 1), q * float2(aspect, 1)) / (aspect * aspect + 1);
+float2 uv = 0.5 + 0.5 * q * (1 + Barrel * r2) / (1 + Barrel);
+#define SHOT(at) max(SceneTextureLookup(ViewportUVToSceneTextureUV(at, 14), 14, true).rgb, 0)
+#define GLOW(at) max(SceneTextureLookup(ViewportUVToSceneTextureUV(at, 15), 15, true).rgb, 0)
+float gain = Eye / max(View.PreExposure, 1e-9);
+// The colors part slightly towards the corners.
+float2 split = q * r2 * Fringe / size;
+float3 c = SHOT(uv);
+c.r = SHOT(uv + split).r;
+c.b = SHOT(uv - split).b;
+// Phones sharpen what they have just denoised. Limited, so bright edges get no halo.
+float2 d = 1.4 / size;
+float3 soft = (SHOT(uv + float2(d.x, 0)) + SHOT(uv - float2(d.x, 0)) + SHOT(uv + float2(0, d.y)) + SHOT(uv - float2(0, d.y))) * 0.25;
+c = max(c + clamp((c - soft) * Sharpen, -0.25 * c, 0.25 * c), 0);
+// Smears and dried drops on the lens cover only show where bright light scatters in them.
+float smear = Texture2DSample(Noise, NoiseSampler, q * float2(0.09, 0.05) + 0.31).g * Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.35 + q.y * 0.2, q.y * 0.05) + 0.12).r;
+float spots = smoothstep(0.90, 1.0, Texture2DSample(Noise, NoiseSampler, q * float2(aspect, 1) * 0.10 + 0.47).g);
+c += GLOW(uv) * (1 + Dirt * (smear * 2.2 + spots * 1.5));
+c *= gain * (1 - Vignette * r2 * r2);
+c *= White.rgb;
+
+// AgX: inset, log curve with a long shoulder, outset. Bright light runs out to white instead of to a pure color.
+float3 a = float3(dot(c, float3(0.842479062253094, 0.0784335999999992, 0.0792237451477643)),
+                  dot(c, float3(0.0423282422610123, 0.878468636469772, 0.0791661274605434)),
+                  dot(c, float3(0.0423756549057051, 0.0784336, 0.879142973793104)));
+a = saturate((log2(max(a, 1e-10)) + 12.47393) / 16.5);
+float3 x2 = a * a, x4 = x2 * x2;
+a = 15.5 * x4 * x2 - 40.14 * x4 * a + 31.96 * x4 - 6.868 * x2 * a + 0.4298 * x2 + 0.1191 * a - 0.00232;
+// The grade a phone adds on top.
+a = pow(max(a, 0), Contrast);
+float grey = dot(a, float3(0.2126, 0.7152, 0.0722));
+a = max(grey + (a - grey) * Saturation, 0);
+c = float3(dot(a, float3(1.19687900512017, -0.0980208811401368, -0.0990297440797205)),
+           dot(a, float3(-0.0528968517574562, 1.15190312990417, -0.0989611768448433)),
+           dot(a, float3(-0.0529716355144438, -0.0980434501171241, 1.15107367264116)));
+c = lerp(Black, 1, saturate(c));
+
+// Sensor noise, strongest in the dark, smoothed into small blotches by the denoiser.
+float2 px = UV * size / 1.6;
+float2 jump = frac(float2(0.754877, 0.569840) * (View.StateFrameIndex % 1024)) * 1024;
+float3 g = Texture2DSampleLevel(Grains, GrainsSampler, (px + jump) / 1024, 0).rgb - 0.5;
+c += lerp(g.b, g, 0.3) * Grain * lerp(1.0, 0.30, saturate(dot(c, 0.4)));
+return saturate(c);
+"""
+
 
 # ---------------------------------------------------------------- outside
 SKY = """
@@ -408,30 +520,37 @@ def main():
     build("M_Floor", FLOOR, dict(UV=UV0, UVU=UV1, World=WORLD, VN=NORMAL, Time=TIME, Bank=[unreal.MaterialExpressionVertexColor, {"pin": "R"}],
                                  BC=tex("T_brushed_concrete_Diffuse"), ARM=tex("T_brushed_concrete_arm"), N=tex("T_brushed_concrete_nor_gl"),
                                  MudBC=tex("T_brown_mud_03_Diffuse"), MudN=tex("T_brown_mud_03_nor_gl"), Noise=noise, Ripple=ripple, Wash=("texparam", "T_Black"),
-                                 StartWash=0.38, Ripples=0.45, Dry=0.0, SludgeThin=(0.026, 0.0215, 0.0155, 1.0), SludgeThick=(0.056, 0.045, 0.030, 1.0)),
+                                 StartWash=0.38, Ripples=0.55, Dry=0.0, SludgeThin=(0.019, 0.0155, 0.0110, 1.0), SludgeThick=(0.040, 0.0315, 0.0205, 1.0)),
           {**std, "Spec": ("SPECULAR", 1)}, tangent_space_normal=False, used_with_nanite=True)
     solid = dict(used_with_nanite=True)
-    build("M_Wall", WALL, dict(UV=UV0, World=WORLD, VN=NORMAL, BC=tex("T_dirty_concrete_Diffuse"), BC2=tex("T_brushed_concrete_Diffuse"), ARM=tex("T_dirty_concrete_arm"),
-                               N=tex("T_dirty_concrete_nor_gl"), Noise=noise, WallDry=(0.088, 0.068, 0.049, 1.0), WallDark=(0.042, 0.033, 0.024, 1.0)), std, **solid)
+    build("M_Wall", WALL, dict(UV=UV0, World=WORLD, VN=NORMAL, BC=tex("T_concrete_wall_006_Diffuse"), ARM=tex("T_concrete_wall_006_arm"), N=tex("T_concrete_wall_006_nor_gl"),
+                               MudBC=tex("T_brown_mud_02_Diffuse"), MudN=tex("T_brown_mud_02_nor_gl"), Noise=noise, WallDry=(0.27, 0.243, 0.213, 1.0), WallDamp=(0.105, 0.092, 0.077, 1.0)), std, **solid)
     build("M_Column", DRY, dict(UV=UV0, BC=tex("T_concrete_wall_007_Diffuse"), ARM=tex("T_concrete_wall_007_arm"), N=tex("T_concrete_wall_007_nor_gl"),
                                 Tone=(0.42, 0.37, 0.31, 1.0)), std, **solid)
     mr = {"Rough": ("ROUGHNESS", 1), "Metal": ("METALLIC", 1)}
-    build("M_Iron", IRON, dict(UV=UV0, Noise=noise), mr, **solid)
+    build("M_Iron", IRON, dict(UV=UV0, Noise=noise, BC=tex("T_rust_coarse_01_Diffuse"), ARM=tex("T_rust_coarse_01_arm"), N=tex("T_rust_coarse_01_nor_gl")), {**mr, "Normal": ("NORMAL", 3)}, **solid)
+    build("M_Straw", STRAW, dict(UV=UV0, Shade=VCOLOR, Seed=WORLD), {"Rough": ("ROUGHNESS", 1)}, two_sided=True, used_with_instanced_static_meshes=True, **solid)
+    build("M_Clod", CLOD, dict(UV=UV0, World=WORLD, Noise=noise, BC=tex("T_brown_mud_02_Diffuse"), ARM=tex("T_brown_mud_02_arm"), N=tex("T_brown_mud_02_nor_gl")), std, used_with_instanced_static_meshes=True, **solid)
     build("M_Roof", ROOF, dict(UV=UV0, Noise=noise), mr, two_sided=True, **solid)
-    build("M_Tarp", TARP, dict(UV=UV0, Noise=noise, Light=1.0), {"Rough": ("ROUGHNESS", 1), "Glow": ("EMISSIVE_COLOR", 3)}, two_sided=True, **solid)
-    for name, clean, dirty, rough, metal in (("M_HosePVC", (0.50, 0.41, 0.30), (0.20, 0.14, 0.08), 0.38, 0.0), ("M_PipeGrey", (0.20, 0.23, 0.26), (0.09, 0.08, 0.07), 0.34, 0.0),
-                                             ("M_ClampSteel", (0.55, 0.55, 0.54), (0.22, 0.13, 0.08), 0.32, 0.95)):
+    build("M_Tarp", TARP, dict(UV=UV0, Noise=noise, Light=1100.0), {"Rough": ("ROUGHNESS", 1), "Glow": ("EMISSIVE_COLOR", 3)}, two_sided=True, **solid)
+    for name, clean, dirty, rough, metal in (("M_HosePVC", (0.36, 0.29, 0.20), (0.075, 0.050, 0.028), 0.42, 0.0), ("M_PipeGrey", (0.15, 0.17, 0.19), (0.050, 0.040, 0.030), 0.36, 0.0),
+                                             ("M_ClampSteel", (0.48, 0.47, 0.45), (0.13, 0.070, 0.038), 0.36, 0.95)):
         build(name, HOSE, dict(UV=UV0, Noise=noise, Clean=(*clean, 1.0), Dirty=(*dirty, 1.0), RoughBase=rough, MetalBase=metal), mr, **solid)
     build("M_Spray", SPRAY, dict(UV=UV0, Data=VCOLOR, Alpha=[unreal.MaterialExpressionVertexColor, {"pin": "A"}], Sheet=tex("T_Spray"), Depth=unreal.MaterialExpressionPixelDepth, Behind=unreal.MaterialExpressionSceneDepth,
                                  Water=(0.70, 0.76, 0.80, 1.0), Brown=(0.34, 0.24, 0.13, 1.0), Light=0.0),
           {"Opacity": ("OPACITY", 1), "Glow": ("EMISSIVE_COLOR", 3)}, blend_mode=B.BLEND_TRANSLUCENT, two_sided=True,
           translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
-    build("M_Sky", SKY, dict(World=WORLD, Sky=("cube", "HDR_green_sanctuary"), Turn=0.0, Light=1.0), {}, "EMISSIVE_COLOR", shading_model=S.MSM_UNLIT, two_sided=True)
+    build("M_Sky", SKY, dict(World=WORLD, Sky=("cube", "HDR_green_sanctuary"), Turn=0.0, Light=3400.0), {}, "EMISSIVE_COLOR", shading_model=S.MSM_UNLIT, two_sided=True)
     for plant in ("shrub_02", "fern_02", "grass_bermuda_01", "weed_plant_02"):
-        build(f"M_{plant}", LEAF, dict(UV=UV0, World=WORLD, BC=tex(f"T_{plant}_BC"), N=tex(f"T_{plant}_N"), Tone=(1.05, 1.35, 0.75, 1.0)),
+        build(f"M_{plant}", LEAF, dict(UV=UV0, World=WORLD, BC=tex(f"T_{plant}_BC"), N=tex(f"T_{plant}_N"), Tone=(1.15, 1.20, 0.80, 1.0)),
               {**std, "Mask": ("OPACITY_MASK", 1), "Through": ("SUBSURFACE_COLOR", 3)}, blend_mode=B.BLEND_MASKED, shading_model=S.MSM_TWO_SIDED_FOLIAGE, two_sided=True,
               used_with_instanced_static_meshes=True, **solid)
     build("M_Ground", GROUND, dict(World=WORLD, Noise=noise, BC=tex("T_grass_ground_Diffuse"), BC2=tex("T_brown_mud_03_Diffuse"), Tone=(0.95, 0.76, 0.56, 1.0)), {"Rough": ("ROUGHNESS", 1)}, **solid)
+    if FILTER in "M_Phone":
+        shot = lambda i: [unreal.MaterialExpressionSceneTexture, {"scene_texture_id": getattr(unreal.SceneTextureId, f"PPI_POST_PROCESS_INPUT{i}"), "pin": "Color"}]
+        build("M_Phone", PHONE, dict(UV=UV0, Shot0=shot(0), Shot1=shot(1), Eye=unreal.MaterialExpressionEyeAdaptation, Noise=noise, Grains=tex("T_Grain"),
+                                     Barrel=0.035, Fringe=0.9, Sharpen=0.35, Dirt=1.0, Vignette=0.30, White=(1.045, 1.0, 0.925, 1.0), Contrast=1.70, Saturation=1.22, Black=0.010, Grain=0.05),
+              {}, "EMISSIVE_COLOR", material_domain=D.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER)
     print("FAILED", FAILED)
 
 

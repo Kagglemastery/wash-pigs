@@ -7,6 +7,7 @@ LIB = unreal.EditorAssetLibrary
 ACTORS = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 V, R = unreal.Vector, unreal.Rotator
 MAP = "/Game/Maps/Pen"
+SKY = 3400.0  # cd/m2 per unit of the sky picture: an overcast noon, about 15,000 lux on open ground. M_Sky uses the same
 rng = random.Random(5)
 mat = lambda n: LIB.load_asset(f"/Game/Materials/{n}")
 
@@ -49,6 +50,10 @@ def pen():
         m = next((v for k, v in MATERIALS.items() if name.startswith(k)), None)
         if m and name != "SM_Pen_Floor":
             mesh(p, m, "Pen")
+    # The shed goes on behind the player and over the next pens, so daylight comes in from the far and left sides only.
+    for p in [p for p in paths if "SM_Roof" in p]:
+        for k, at in enumerate(((0, 1795, 0), (1540, 0, 30), (1540, 1795, 30))):
+            mesh(p, "M_Roof", "Pen", at, label=f"{p.split('/')[-1]}_{k + 1}")
     hose = LIB.load_asset("/Game/Pen/SM_HoseNozzle")
     for i, s in enumerate(hose.static_materials):
         slot = str(s.material_slot_name)
@@ -75,6 +80,35 @@ def pigs():
         one(x, y, h, rng.uniform(1.05, 1.16), w, 0.4, rng.uniform(-0.5, 0.6), False, f"Neighbour_{i:02d}")
 
 
+def instances(path, material, label, folder):
+    """An actor with one instanced mesh component. Returns the component."""
+    a = spawn(unreal.Actor, label=label, folder=folder)
+    sub = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+    root = sub.k2_gather_subobject_data_for_instance(a)[0]
+    p = unreal.AddNewSubobjectParams(parent_handle=root, new_class=unreal.HierarchicalInstancedStaticMeshComponent)
+    h, _ = sub.add_new_subobject(p)
+    c = unreal.SubobjectDataBlueprintFunctionLibrary.get_associated_object(unreal.SubobjectDataBlueprintFunctionLibrary.get_data(h))
+    c.set_static_mesh(LIB.load_asset(path))
+    c.set_material(0, mat(material))
+    c.set_collision_profile_name("NoCollision")
+    return c
+
+
+def litter():
+    """Straw and muck: thick along the walls and in the corners where the hose pushes it, sparse in the open."""
+    dice = random.Random(21)
+    for kind, material, counts, lo, hi in (("SM_Straw", "M_Straw", (12, 34, 80), 0.7, 1.1), ("SM_Clod", "M_Clod", (16, 60, 150), 0.5, 1.2)):
+        for i, count in enumerate(counts):
+            c = instances(f"/Game/Pen/{kind}_{i}", material, f"{kind}_{i}", "Pen")
+            for _ in range(count):
+                x, y = dice.uniform(12, 588), dice.uniform(12, 888)
+                if dice.random() < 0.72:
+                    d = min(26.0, 5 + dice.expovariate(1 / 8.0))
+                    x, y = dice.choice(((d, y), (600 - d, y), (x, 900 - d), (x, d)))
+                s = dice.uniform(lo, hi)
+                c.add_instance(unreal.Transform(V(x, -y, 0.4), R(0, 0, dice.uniform(0, 360)), V(s, s, s * dice.uniform(0.7, 1.1))), True)
+
+
 def outside():
     dome = mesh("/Engine/BasicShapes/Sphere", "M_Sky", "Outside", (300, -450, 0), scale=400, label="SkyDome")
     c = dome.static_mesh_component
@@ -88,15 +122,7 @@ def outside():
 
     def scatter(name, material, count, near, far, lo, hi, sink=0.0, behind=False):
         """Instances in a ring outside the building, thickest behind the pens where the player looks."""
-        a = spawn(unreal.Actor, label=f"Plants_{name}", folder="Outside")
-        sub = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
-        root = sub.k2_gather_subobject_data_for_instance(a)[0]
-        p = unreal.AddNewSubobjectParams(parent_handle=root, new_class=unreal.HierarchicalInstancedStaticMeshComponent)
-        h, _ = sub.add_new_subobject(p)
-        c = unreal.SubobjectDataBlueprintFunctionLibrary.get_associated_object(unreal.SubobjectDataBlueprintFunctionLibrary.get_data(h))
-        c.set_static_mesh(LIB.load_asset(f"/Game/Plants/{name}"))
-        c.set_material(0, mat(material))
-        c.set_collision_profile_name("NoCollision")
+        c = instances(f"/Game/Plants/{name}", material, f"Plants_{name}", "Outside")
         n = 0
         while n < count:
             x, y = rng.uniform(-300 - far, 1530 + far), rng.uniform(250 - 2 * far, 260)
@@ -120,7 +146,7 @@ def light():
     s.set_editor_property("cubemap", LIB.load_asset("/Game/Textures/HDR_hausdorf_meadow"))
     s.set_editor_property("source_cubemap_angle", 120.0)
     s.set_editor_property("cubemap_resolution", 512)
-    s.set_editor_property("intensity", 3.0)
+    s.set_editor_property("intensity", SKY)
     s.set_editor_property("lower_hemisphere_is_black", False)
     s.set_editor_property("light_color", unreal.Color(r=250, g=250, b=252, a=255))  # phone white balance
     fog = spawn(unreal.ExponentialHeightFog, (300, -450, 0), label="Haze", folder="Light").component
@@ -129,15 +155,19 @@ def light():
     pp = spawn(unreal.PostProcessVolume, label="Phone", folder="Light")
     pp.set_editor_property("unbound", True)
     p = pp.settings
-    for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=2.25,
-                     motion_blur_amount=0.35, depth_of_field_fstop=2.8, depth_of_field_focal_distance=300.0, motion_blur_max=4.0, bloom_intensity=0.35, vignette_intensity=0.18, film_grain_intensity=0.12, sharpen=0.4,
-                     lumen_final_gather_quality=1.0, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.0, lumen_max_reflection_bounces=1,
-                     color_saturation=unreal.Vector4(1.02, 1.02, 1.02, 1.0), color_contrast=unreal.Vector4(0.99, 0.99, 0.99, 1.0), color_offset=unreal.Vector4(0.0025, 0.0024, 0.0022, 0.0)).items():
+    # The exposure is metered in EV100 like a phone's: about 7.5 under the roof, and it drifts as the view turns to the daylight.
+    # Tone, grain, vignette and lens are in M_Phone, which replaces Unreal's filmic tonemapper.
+    for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_apply_physical_camera_exposure=False,
+                     auto_exposure_min_brightness=6.6, auto_exposure_max_brightness=9.0, auto_exposure_bias=0.0, auto_exposure_speed_up=2.2, auto_exposure_speed_down=1.3,
+                     auto_exposure_low_percent=20.0, auto_exposure_high_percent=88.0,
+                     motion_blur_amount=0.5, motion_blur_max=5.0, motion_blur_target_fps=30, depth_of_field_fstop=2.8, depth_of_field_focal_distance=300.0, bloom_intensity=0.30,
+                     lumen_final_gather_quality=1.0, lumen_scene_lighting_quality=1.0, lumen_reflection_quality=1.0, lumen_max_reflection_bounces=1).items():
         try:
             p.set_editor_property("override_" + k, True)
             p.set_editor_property(k, v)
         except Exception as e:
             print("POST skipped", k, e)
+    p.set_editor_property("weighted_blendables", unreal.WeightedBlendables([unreal.WeightedBlendable(1.0, mat("M_Phone"))]))
     pp.settings = p
 
 
@@ -145,6 +175,7 @@ def main():
     unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
     pen()
     pigs()
+    litter()
     outside()
     light()
     spawn(unreal.PlayerStart, (285, -70, 100), (0, -80, 0), "PlayerStart")

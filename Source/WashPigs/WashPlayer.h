@@ -42,6 +42,19 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Player")
 	TObjectPtr<UAudioComponent> SpraySound;
 
+	/** The jet landing on clean wet skin, on caked mud and on concrete. They follow the point of impact and blend. */
+	UPROPERTY(VisibleAnywhere, Category = "Player")
+	TObjectPtr<UAudioComponent> SkinSound;
+
+	UPROPERTY(VisibleAnywhere, Category = "Player")
+	TObjectPtr<UAudioComponent> MudSound;
+
+	UPROPERTY(VisibleAnywhere, Category = "Player")
+	TObjectPtr<UAudioComponent> FloorSound;
+
+	UPROPERTY(VisibleAnywhere, Category = "Player")
+	TObjectPtr<UAudioComponent> BarnSound;
+
 	virtual void Tick(float DeltaTime) override;
 
 protected:
@@ -50,6 +63,8 @@ protected:
 private:
 	void ReadInput(float DeltaTime);
 	void KeepOffPigs();
+	void FollowAim(float DeltaTime);
+	void Listen(float DeltaTime, const FVector& Eye);
 
 	FVector Feet = FVector::ZeroVector;
 	FVector Velocity = FVector::ZeroVector;
@@ -58,6 +73,8 @@ private:
 	FRotator View = FRotator::ZeroRotator;
 	FRotator HoseAim = FRotator::ZeroRotator;
 	FVector ScriptEye = FVector::ZeroVector;
+	FVector2D Swing = FVector2D::ZeroVector;	// how fast the phone is turning, degrees a second: yaw, pitch
+	float Lean = 0.f;
 	float Stride = 0.f;
 	float Kick = 0.f;
 	float Clock = 0.f;
