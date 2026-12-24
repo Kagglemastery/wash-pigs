@@ -73,7 +73,7 @@ void UWaterSpray::Emit(float DeltaTime, const FVector& Nozzle, const FVector& Di
 		const FVector D = (FMath::Lerp(Direction, LastDirection, Back).GetSafeNormal() + Wander * 0.024f).GetSafeNormal();
 		const float Pulse = 1.f + 0.05f * FMath::PerlinNoise1D((GetWorld()->GetTimeSeconds() - Back * DeltaTime) * 14.f);
 		FParcel P;
-		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (30.f + 240.f * FMath::Cube(Random.FRand()));
+		P.Velocity = D * JetSpeed * Pulse * Random.FRandRange(0.95f, 1.03f) + Random.GetUnitVector() * (25.f + 110.f * FMath::Cube(Random.FRand()));
 		P.Position = FMath::Lerp(Nozzle, LastNozzle, Back) + P.Velocity * Back * DeltaTime;
 		P.Age = Back * DeltaTime;
 		P.Life = 1.6f;
@@ -150,7 +150,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Age = 0.f;
 		P.Life = Random.FRandRange(0.05f, 0.15f);
 		P.Size = Random.FRandRange(4.f, 11.f);
-		P.Growth = Random.FRandRange(0.45f, 1.3f);	// width of the fan against its length
+		P.Growth = Random.FRandRange(0.3f, 1.3f);	// width of the fan against its length
 		P.Opacity = Random.FRandRange(0.5f, 1.f);
 		P.Drag = 0.f;
 		P.Spin = 0.f;
@@ -262,9 +262,9 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 	}
 	// Water already in the air follows a sweep part of the way. A real jet is short-lived enough that it bends rather than kinks.
 	const bool bSweep = bOn && bWasOn && FVector::Dist(LastNozzle, Nozzle) < 100.f;
-	const FQuat Turn = bSweep ? FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(LastDirection, Direction), 0.6f) : FQuat::Identity;
+	const FQuat Turn = bSweep ? FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(LastDirection, Direction), 0.88f) : FQuat::Identity;
 	const FVector Pivot = LastNozzle;
-	const FVector Shift = bSweep ? (Nozzle - LastNozzle) * 0.6f : FVector::ZeroVector;
+	const FVector Shift = bSweep ? (Nozzle - LastNozzle) * 0.88f : FVector::ZeroVector;
 	// Existing water first, so new water is not moved twice.
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(Water), false, GetOwner());
 	Query.bReturnPhysicalMaterial = false;
@@ -361,7 +361,7 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 	{
 		// Spray carries back to the camera: a few drops fall through the whole picture, some close to the lens.
 		const FVector Ahead = (HitPoint - Eye).GetSafeNormal(), Right = FVector::CrossProduct(FVector::UpVector, Ahead).GetSafeNormal(), Up = FVector::CrossProduct(Ahead, Right);
-		for (float n = 110.f * DeltaTime * HitStrength; n > Random.FRand(); n -= 1.f)
+		for (float n = 260.f * DeltaTime * HitStrength; n > Random.FRand(); n -= 1.f)
 		{
 			const float Far = 60.f + 260.f * Random.FRand();
 			FParcel P;
@@ -369,9 +369,9 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 			P.Velocity = FVector(Random.FRandRange(-90.f, 90.f), Random.FRandRange(-90.f, 90.f), Random.FRandRange(-160.f, 60.f));
 			P.Age = 0.f;
 			P.Life = Random.FRandRange(0.3f, 0.7f);
-			P.Size = Random.FRandRange(0.15f, 0.55f);
+			P.Size = 3.f + 11.f * FMath::Square(Random.FRand());	// one sprite holds a dozen scattered drops
 			P.Growth = 0.f;
-			P.Opacity = 0.15f + 0.75f * FMath::Square(Random.FRand());
+			P.Opacity = 0.25f + 0.75f * Random.FRand();
 			P.Drag = 0.8f;
 			P.Spin = 0.f;
 			P.Dirt = 0.f;

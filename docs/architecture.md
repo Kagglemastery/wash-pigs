@@ -8,16 +8,17 @@ Aim the hose, spray, mud breaks up in ragged patches, brown water runs off, pink
 ## Systems (Unreal)
 | System | Approach |
 |---|---|
-| Player | First-person character at phone height (1.7 m eye, standing on the pen's kerb). Spring-lagged handheld sway, 66 degree FOV, 180 degree shutter blur. The hose lags behind the view. |
-| Water jet | `WaterSpray`, a CPU sprite simulation (no Niagara). Jet lumps fly ballistically, break up with distance and trace against the pen and the pigs. A hit makes splash strands, fine drops and mist, and washes the pig. |
+| Player | First-person character at phone height (1.7 m eye, standing on the pen's kerb). 66 degree FOV. The hose arm moves first, the phone hand follows on a damped spring (`FollowAim`), swings past a little and tips into turns. Hand shake and footsteps come on top. |
+| Water jet | `WaterSpray`, a CPU sprite simulation (no Niagara). Jet lumps fly ballistically, break up with distance and trace against the pen and the pigs. A hit makes splash strands, fine drops and mist, and washes the pig. Thick mud also breaks off in dark chips. A few drops fall between the lens and the pig. |
 | Washing | Each pig owns a 1024 render target in its unique UVs. The jet scours a hard-edged spot. `SkinFlow` then runs rivulets over the rest-pose skin: thrown out by the jet, pulled downhill, slowed by bristles. They strip lanes, pick up silt and drip off. Up to 64 brushes a frame, 16 to a draw. |
 | Mud pattern | `T_Coat` from `make_fx.py`: combed, matted bristles lying along the body. It sets the mud colour, where skin shows through and which flecks wash off last. |
-| Runoff | Target channels: R mud washed off, G wetness, B brown water. `M_WashFade` drains G and B ten times a second. |
+| Runoff | Target channels: R mud washed off, G wetness, B brown water. `M_WashFade` drains G and B ten times a second, at the rate in `WashPaint.Drain`. Dirty drops that land feed up to 70 slow brown streams on the floor (`Pen.Runoff`), which wander towards the gutter and thin out. The jet pushes them aside. |
 | Skin | `M_Pig`: a mud film over skin, plus 26,000 real bristles in the mesh that share the UVs of their root, so they are muddy or clean with the skin. Wetness lowers roughness. |
 | Pigs | `Pig`, one skeletal mesh and four clips (idle, walk, shake, sniff). On top, damped springs for head, spine, trunk, ears, tail and loose flesh, pushed by the jet, steps, turns and other pigs. Bodies that touch shove each other apart. Not a full ragdoll. `PigBodies` makes one collision hull per bone, so water hits the visible skin. |
 | Pen | Nanite meshes from `tools/art/build_pen.py`. The floor material uses the `Sludge` vertex colour and a pooling mask. |
-| Light | Lumen with hardware ray tracing. `hausdorf_meadow` skylight, dark roof, missing roof sheets that make the glare patches, fixed exposure with a near-clipped exterior. |
-| Sound | The code plays `/Game/Audio/S_Spray`, `S_Grunt_00` to `S_Grunt_05` and `SA_Pen` if they exist. They do not exist yet, so the game is silent. |
+| Light | Lumen with hardware ray tracing. `hausdorf_meadow` skylight, dark roof, missing roof sheets that make the glare patches. Real units: an overcast noon of about 15,000 lux. The exposure is metered between EV100 6.6 and 9.0 and drifts as the view turns to the daylight. |
+| Phone picture | `M_Phone`, a post material that replaces Unreal's tonemapper: AgX curve, warm white balance, barrel distortion, colour fringe, sharpening, lens smears that glow in bright light, vignette and grain. |
+| Sound | `AWashPlayer::Listen` runs five loops all the time and blends their loudness: hose hiss, water on mud, on clean skin and on the floor, and the barn. The hit loops sit at the point of impact. Pigs grunt through `SA_Pen`. |
 
 ## Budget
 Target 60 fps at 1080p on an RTX 3060 12GB, drawn at 75% and upscaled with TSR. Measured: 44 to 62 fps while spraying, depending on the view.
@@ -30,12 +31,13 @@ Set `UE_ROOT` to the engine folder if it is not in Program Files. `UE_CACHE` may
 
     bash tools/build.sh
     python tools/unreal/ue.py script import_assets.py
+    python tools/unreal/ue.py script import_audio.py
     python tools/unreal/ue.py script materials.py
     python tools/unreal/ue.py script level.py
     python tools/unreal/ue.py play
 
 Mouse aims, WASD walks, left button sprays, Esc quits. A gamepad works too.
-`ue.py film <folder>` plays the shots in `tools/unreal/shots.json` in the real game and saves frames for `verify`. `ue.py perf` does the same in real time and logs the frame rate.
+`ue.py film <folder>` plays the shots in `tools/unreal/shots.json` in the real game and saves frames for `verify`. `pair.py <folder>` puts them beside the refs. `ue.py perf` does the same in real time and logs the frame rate.
 
 ## Art pipeline
 `SourceArt/` is generated and not in Git. Rebuild it from the project root:
@@ -44,6 +46,10 @@ Mouse aims, WASD walks, left button sprays, Esc quits. A gamepad works too.
     blender -b --factory-startup -P tools/art/make_mud_masks.py
     blender -b --factory-startup -P tools/art/build_pen.py -- --export SourceArt/export
     blender -b --factory-startup -P tools/art/build_hose.py -- --export SourceArt/export
+    blender -b --factory-startup -P tools/art/build_debris.py
+    blender -b --factory-startup -P tools/art/build_outside.py
+    python tools/art/make_lens.py
+    python tools/audio/make_sounds.py
     blender -b --factory-startup -P tools/art/bake_pig.py
     blender -b --factory-startup -P tools/art/build_pig.py -- --save SourceArt/pig/pig.blend --export SourceArt/export
     blender -b --factory-startup -P tools/art/make_fx.py
@@ -57,4 +63,4 @@ Mud logic to copy into the Unreal skin material: `tools/art/pig_material.py`. Mu
 Blender's procedural materials do not transfer through FBX. The Unreal ones are written by `tools/unreal/materials.py`.
 
 ## Credits
-Textures, plants and skies: Poly Haven, CC0. Pig: based on "Domestic Pig - male" (https://sketchfab.com/3d-models/3abdf13ff0c341078526d4a4a79560f5) by NoaSeller, CC Attribution, reshaped, textured, rigged and animated for this project.
+Textures, plants and skies: Poly Haven, CC0. Water and barn sounds: National Park Service, Yellowstone sound library, public domain. Pig grunts: felix.blume, freesound.org/s/158746, CC0. Pig: based on "Domestic Pig - male" (https://sketchfab.com/3d-models/3abdf13ff0c341078526d4a4a79560f5) by NoaSeller, CC Attribution, reshaped, textured, rigged and animated for this project.

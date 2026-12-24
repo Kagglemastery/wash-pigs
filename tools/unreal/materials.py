@@ -267,7 +267,7 @@ wetcon = lerp(wetcon, float3(0.16, 0.15, 0.135), STEP(Texture2DSample(Noise, Noi
 float3 c = lerp(wetcon, sludge, cover * lerp(0.72, 0.96, thick));
 // Muddy water off the pigs: opaque brown where it gathers, thin and streaky at the edge.
 float run = STEP(w.b * 1.15 + (mid - 0.5) * 0.55 + (fine - 0.5) * 0.30, 0.10, 1.15);
-c = lerp(c, float3(0.020, 0.0126, 0.0070) * lerp(0.75, 1.2, fine), run * 0.88);
+c = lerp(c, float3(0.0185, 0.0132, 0.0082) * lerp(0.75, 1.2, fine), run * 0.88);
 c = lerp(c, mudc * float3(0.62, 0.48, 0.30), crust);
 // Water stands in the hollows and lies thin and broken elsewhere.
 float pool = STEP(Texture2DSample(Noise, NoiseSampler, xy * 0.16 + 0.55).g, 0.40, 0.66);
@@ -282,9 +282,9 @@ c *= lerp(1.0, 1.45, dry * (1 - crust));
 Rough = saturate(r + crust * 0.35 + Dry);
 float t = Time;
 // Ripples a few centimeters long. The bias keeps them from blurring into a mirror further away.
-float2 r1 = Texture2DSampleBias(Ripple, RippleSampler, (xy + 0.35 * float2(mid, broad)) * float2(0.17, 0.80) + float2(0.013, 0.021) * t, -0.7).xy * 2 - 1;
+float2 r1 = Texture2DSampleBias(Ripple, RippleSampler, (xy + 0.5 * float2(mid, broad)) * float2(0.17, 0.80) + float2(0.013, 0.021) * t, -0.7).xy * 2 - 1;
 float2 r2 = Texture2DSampleBias(Ripple, RippleSampler, float2(xy.x * 0.94 + xy.y * 0.34, xy.y * 0.94 - xy.x * 0.34) * float2(0.36, 1.45) + float2(-0.031, 0.017) * t, -0.3).xy * 2 - 1;
-float2 n = (r1 * 1.0 + r2 * 0.5) * float2(0.25, 1.35) * Ripples * lerp(0.7, 1.15, STEP(broad, 0.25, 0.75));
+float2 n = (r1 * 1.0 + r2 * 0.5) * float2(0.30, 1.35) * Ripples * lerp(0.7, 1.15, STEP(broad, 0.25, 0.75));
 n *= 1 - max(0.55 * drained, 0.9 * dry);
 n += cn * lerp(0.08 + 0.12 * drained + 0.7 * dry, 0.02, pool) * (1 - cover) + mudn * cover * lerp(0.03, 0.09, thick) + mudn * crust;
 Normal = normalize(VN + float3(n.x, n.y, 0));
@@ -520,11 +520,11 @@ def main():
     build("M_Floor", FLOOR, dict(UV=UV0, UVU=UV1, World=WORLD, VN=NORMAL, Time=TIME, Bank=[unreal.MaterialExpressionVertexColor, {"pin": "R"}],
                                  BC=tex("T_brushed_concrete_Diffuse"), ARM=tex("T_brushed_concrete_arm"), N=tex("T_brushed_concrete_nor_gl"),
                                  MudBC=tex("T_brown_mud_03_Diffuse"), MudN=tex("T_brown_mud_03_nor_gl"), Noise=noise, Ripple=ripple, Wash=("texparam", "T_Black"),
-                                 StartWash=0.38, Ripples=0.40, Dry=0.0, SludgeThin=(0.0070, 0.0058, 0.0044, 1.0), SludgeThick=(0.018, 0.0140, 0.0092, 1.0)),
+                                 StartWash=0.38, Ripples=0.40, Dry=0.0, SludgeThin=(0.0060, 0.0055, 0.0048, 1.0), SludgeThick=(0.0135, 0.0115, 0.0088, 1.0)),
           {**std, "Spec": ("SPECULAR", 1)}, tangent_space_normal=False, used_with_nanite=True)
     solid = dict(used_with_nanite=True)
     build("M_Wall", WALL, dict(UV=UV0, World=WORLD, VN=NORMAL, BC=tex("T_concrete_wall_006_Diffuse"), ARM=tex("T_concrete_wall_006_arm"), N=tex("T_concrete_wall_006_nor_gl"),
-                               MudBC=tex("T_brown_mud_02_Diffuse"), MudN=tex("T_brown_mud_02_nor_gl"), Noise=noise, WallDry=(0.205, 0.168, 0.130, 1.0), WallDamp=(0.062, 0.048, 0.035, 1.0)), std, **solid)
+                               MudBC=tex("T_brown_mud_02_Diffuse"), MudN=tex("T_brown_mud_02_nor_gl"), Noise=noise, WallDry=(0.150, 0.122, 0.094, 1.0), WallDamp=(0.062, 0.048, 0.035, 1.0)), std, **solid)
     build("M_Column", DRY, dict(UV=UV0, BC=tex("T_concrete_wall_007_Diffuse"), ARM=tex("T_concrete_wall_007_arm"), N=tex("T_concrete_wall_007_nor_gl"),
                                 Tone=(0.42, 0.37, 0.31, 1.0)), std, **solid)
     mr = {"Rough": ("ROUGHNESS", 1), "Metal": ("METALLIC", 1)}
@@ -542,7 +542,7 @@ def main():
           translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
     build("M_Sky", SKY, dict(World=WORLD, Sky=("cube", "HDR_green_sanctuary"), Turn=0.0, Light=3400.0), {}, "EMISSIVE_COLOR", shading_model=S.MSM_UNLIT, two_sided=True)
     for plant in ("shrub_02", "fern_02", "grass_bermuda_01", "weed_plant_02"):
-        build(f"M_{plant}", LEAF, dict(UV=UV0, World=WORLD, BC=tex(f"T_{plant}_BC"), N=tex(f"T_{plant}_N"), Tone=(3.1, 3.2, 1.9, 1.0)),
+        build(f"M_{plant}", LEAF, dict(UV=UV0, World=WORLD, BC=tex(f"T_{plant}_BC"), N=tex(f"T_{plant}_N"), Tone=(5.4, 5.3, 3.2, 1.0)),
               {**std, "Mask": ("OPACITY_MASK", 1), "Through": ("SUBSURFACE_COLOR", 3)}, blend_mode=B.BLEND_MASKED, shading_model=S.MSM_TWO_SIDED_FOLIAGE, two_sided=True,
               used_with_instanced_static_meshes=True, **solid)
     build("M_Bank", DRY, dict(UV=UV0, BC=tex("T_brown_mud_02_Diffuse"), ARM=tex("T_brown_mud_02_arm"), N=tex("T_brown_mud_02_nor_gl"), Tone=(2.0, 1.55, 1.08, 1.0)), std, **solid)
