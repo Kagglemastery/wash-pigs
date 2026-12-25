@@ -24,6 +24,12 @@ Aim the hose, spray, mud breaks up in ragged patches, brown water runs off, pink
 ## Budget
 Target 60 fps at 1080p on an RTX 3060 12GB, drawn at 75% and upscaled with TSR. Measured: 39 to 62 fps while spraying, depending on the view. Three of six runs on 2026-12-24 also dipped to 13 to 25 fps with the same build; cause not found. With the new pen, water and pigs together: median frame 17.8 ms, 95th percentile 22.7 ms.
 
+With 19 pigs in the pen and the scripted shots of `shots.json`: median 17.9 ms (56 fps), 95th percentile 22.4 ms, GPU-bound (2026-12-25, offscreen, nothing else on the GPU).
+
+`r.Lumen.Reflections.*` in `DefaultEngine.ini` turns most of the reflection denoiser off. The floor is close to a mirror and its ripples move, so the denoiser averaged the glints into grey.
+
+Filming runs with `-RenderOffscreen`: a 1080-line window does not fit above the taskbar, Windows shrinks it, and the screenshot copy then asserts.
+
 ## Order
 1. Pen and light. 2. Player and jet. 3. One pig washing. 4. Herd behaviour. 5. Sound and polish. Run `verify` after each.
 
@@ -50,6 +56,7 @@ Mouse aims, WASD walks, left button sprays, Esc quits. A gamepad works too.
     blender -b --factory-startup -P tools/art/build_debris.py
     blender -b --factory-startup -P tools/art/build_outside.py
     python tools/art/make_lens.py
+    python tools/art/make_pelt.py
     python tools/audio/make_sounds.py
     blender -b --factory-startup -P tools/art/bake_pig.py
     blender -b --factory-startup -P tools/art/build_pig.py -- --save SourceArt/pig/pig.blend --export SourceArt/export
