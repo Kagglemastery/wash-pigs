@@ -35,7 +35,7 @@ def main():
         size = '-ResX=1920 -ResY=1080 -ForceRes -nosound -novsync' if mode == 'perf' else '-ResX=1920 -ResY=1080 -ForceRes -nosound -benchmark -fps=30'
         line += f'/Game/Maps/Pen -game -windowed -RenderOffscreen {size} -WashShots="{shots}" -WashOut="{out}" {" ".join(rest[2:])} '
     line += ("" if mode == "play" else "-unattended ") + "-nosplash -nopause -stdout -FullStdOutLogOutput" + (f' -LocalDataCachePath="{cache}"' if cache else "")
-    log = ROOT / "Saved/Logs" / f"{pathlib.Path(name).stem}.log"
+    log = ROOT / "Saved/Logs" / f"{pathlib.Path(name).stem}{"_" + pathlib.Path(rest[0]).name if mode in ("film", "perf") else ""}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     start = time.time()
     with open(log, "w", encoding="utf-8") as f:

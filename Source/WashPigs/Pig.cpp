@@ -30,6 +30,21 @@ namespace
 
 bool APig::bHold = false;
 
+/** How the jet takes mud off. Console variables, so that variants can be compared without a build. */
+namespace Tune
+{
+	float Radius = 6.f, Rate = 150.f, Undercut = 1.f, Halo = 1.5f, Hard = 0.45f, Need = 0.20f, Grain = 1.3f, Clumps = 16.f, Drain = 0.93f;
+	FAutoConsoleVariableRef CRadius(TEXT("wash.Radius"), Radius, TEXT("Half width of the scoured lane, cm"));
+	FAutoConsoleVariableRef CRate(TEXT("wash.Rate"), Rate, TEXT("Washing per second"));
+	FAutoConsoleVariableRef CUndercut(TEXT("wash.Undercut"), Undercut, TEXT("Extra rate next to clean skin"));
+	FAutoConsoleVariableRef CHalo(TEXT("wash.Halo"), Halo, TEXT("Washing per second by the splash around the jet"));
+	FAutoConsoleVariableRef CHard(TEXT("wash.Hard"), Hard, TEXT("Share of the stroke at full strength"));
+	FAutoConsoleVariableRef CNeed(TEXT("wash.Need"), Need, TEXT("Washing the thinnest mud needs"));
+	FAutoConsoleVariableRef CGrain(TEXT("wash.Grain"), Grain, TEXT("Extra washing the bristle clumps need"));
+	FAutoConsoleVariableRef CClumps(TEXT("wash.Clumps"), Clumps, TEXT("Extra washing caked spots need"));
+	FAutoConsoleVariableRef CDrain(TEXT("wash.Drain"), Drain, TEXT("Share of brown water left after a tenth of a second"));
+}
+
 APig::APig()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -60,6 +75,9 @@ void APig::BeginPlay()
 			Anim->Clips.Add(Load<UAnimSequence>(*FString::Printf(TEXT("/Game/Pig/A_Pig_%s"), Name)));
 		}
 	}
+	Paint->CleanAt = (Tune::Need + Tune::Grain) * 1.15f;
+	Paint->Drain = Tune::Drain;
+	Paint->Hard = Tune::Hard;
 	Paint->Setup(FIntPoint(1024, 1024), Load<UMaterialInterface>(TEXT("/Game/Materials/M_PigBrush")));
 	for (const FVector3f& P : SkinPoints)
 	{
@@ -69,6 +87,9 @@ void APig::BeginPlay()
 	if (UMaterialInstanceDynamic* M = Mesh->CreateDynamicMaterialInstance(0))
 	{
 		M->SetTextureParameterValue(TEXT("Wash"), Paint->Target);
+		M->SetScalarParameterValue(TEXT("Need"), Tune::Need);
+		M->SetScalarParameterValue(TEXT("GrainNeed"), Tune::Grain);
+		M->SetScalarParameterValue(TEXT("Clumps"), Tune::Clumps);
 		M->SetScalarParameterValue(TEXT("StartWash"), StartWash);
 		M->SetScalarParameterValue(TEXT("Patchiness"), Patchiness);
 		M->SetScalarParameterValue(TEXT("Seed"), Random.FRandRange(0.f, 100.f));
@@ -444,12 +465,22 @@ void APig::OnWater(const FHitResult& Hit, const FVector& Direction, float Amount
 	FWashBrush B;
 	const FVector At = FSkinFlow::ToBase(ToRest(Hit.BoneName, Hit.ImpactPoint), Shape);
 	B.Position = FSkinFlow::Snap(At, Normal);
-	B.Radius = 5.2f / Size;
-	B.Wash = 34.f * Amount;
+	B.Radius = Tune::Radius / Size;
+	const float Dirt = GetDirtAt(Hit);
+	// Mud next to clean skin has lost its hold and comes off faster.
+	B.Wash = Tune::Rate * (1.f + Tune::Undercut * (1.f - Dirt)) * Amount;
 	B.Wet = 30.f * Amount;
 	B.Silt = -4.f * Amount;
-	Paint->Paint(B);
-	Flow.Land(B.Position, ToRest(Hit.BoneName, Direction, true), GetDirtAt(Hit), Amount, Random);
+	Paint->Paint(B, true);
+	if (Tune::Halo > 0.f)
+	{
+		B.Radius *= 2.2f;
+		B.Wash = Tune::Halo * Amount;
+		B.Silt = 0.f;
+		Paint->Paint(B, true);
+		B.Radius /= 2.2f;
+	}
+	Flow.Land(B.Position, ToRest(Hit.BoneName, Direction, true), Dirt, Amount, Random);
 	SinceWater = 0.f;
 	Soaked += Amount;
 	Annoyance += Amount * 0.22f;

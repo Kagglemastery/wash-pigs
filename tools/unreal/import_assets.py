@@ -56,11 +56,12 @@ def textures():
         elif n == "T_Pig_Pos":
             kind = CS.TC_HDR
             tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
-        elif n in ("T_Spray", "T_WaterJet", "T_WaterHit"):
+        elif n == "T_Spray" or n.startswith("T_Film"):
             kind = CS.TC_MASKS
         tex.set_editor_property("compression_settings", kind)
         tex.set_editor_property("srgb", srgb)
-        LIB.save_loaded_asset(tex)
+        if not LIB.save_loaded_asset(tex, False):
+            raise RuntimeError(f"{n} was not saved. Is another Unreal still running?")
 
 
 def static_meshes():

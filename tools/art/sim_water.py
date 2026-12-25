@@ -1,4 +1,4 @@
-"""Simulate the hose water as liquid (Mantaflow FLIP) and save the particles of every frame. render_water.py turns them into sprite sheets.
+"""Simulate the hose water as liquid (Mantaflow FLIP) and save the particles of every frame. film_jet.py and film_hit.py film them.
 
 blender -b --factory-startup -P tools/art/sim_water.py -- hit|jet [resolution] [frames]
 hit: the jet strikes a rounded flank. The surface normal is +Z and the jet comes down at 40 degrees to it, moving toward +X.

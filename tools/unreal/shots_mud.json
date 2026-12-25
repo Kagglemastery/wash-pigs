@@ -1,0 +1,5 @@
+[
+  {"name": "sweep", "eye": [330, -300, 175], "look": [365, -420, 55], "aim": [430, -420, 66], "aimEnd": [320, -412, 66], "settle": 0.15, "seconds": 1.0, "frames": 6, "hold": true},
+  {"name": "rinse", "eye": [330, -300, 175], "look": [365, -420, 55], "aim": [320, -412, 52], "aimEnd": [430, -420, 52], "settle": 0.0, "seconds": 1.0, "frames": 4, "hold": true},
+  {"name": "after", "eye": [330, -300, 175], "look": [365, -420, 55], "aim": [150, -300, 0], "aimEnd": [150, -300, 0], "settle": 0.0, "seconds": 1.0, "frames": 2, "hold": true}
+]

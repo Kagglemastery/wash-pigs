@@ -29,13 +29,20 @@ public:
 	UWashPaint();
 
 	void Setup(FIntPoint Size, UMaterialInterface* Brush);
-	void Paint(const FWashBrush& Brush);
+	/** The jet's own strokes go first, so running water never crowds them out. */
+	void Paint(const FWashBrush& Brush, bool bFirst = false);
 	/** Share of the sample points that are clean, 0 to 1. */
 	float GetCleanShare() const;
 
 	/** Points the clean share is measured at. A point is clean at 1. */
 	TArray<FVector> Samples;
 	TArray<float> SampleWash;
+
+	/** How much washing bares every spot of the surface. */
+	float CleanAt = 1.f;
+
+	/** Share of a stroke that works at full strength, before its edge. Zero keeps the material's own. */
+	float Hard = 0.f;
 
 	/** Share of the brown water left after each tenth of a second. */
 	float Drain = 0.945f;

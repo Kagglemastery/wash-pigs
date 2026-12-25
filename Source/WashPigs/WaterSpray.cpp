@@ -74,7 +74,7 @@ void UWaterSpray::BeginPlay()
 			Quads.Add(i * 4 + k);
 		}
 	}
-	for (const auto& [Section, Count, Triangles, Name] : { MakeTuple(1, (Steps + 1) * 2, &Strip, TEXT("/Game/Materials/M_WaterJet")), MakeTuple(2, 8, &Quads, TEXT("/Game/Materials/M_WaterHit")) })
+	for (const auto& [Section, Count, Triangles, Name] : { MakeTuple(1, (Steps + 1) * 2, &Strip, TEXT("/Game/Materials/M_FilmJet")), MakeTuple(2, 16, &Quads, TEXT("/Game/Materials/M_FilmHit")) })
 	{
 		TArray<FVector> P, Up;
 		TArray<FVector2D> Uv;
@@ -409,16 +409,25 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 	{
 		// Spray carries back to the camera: a few drops fall through the whole picture, some close to the lens.
 		const FVector Ahead = (HitPoint - Eye).GetSafeNormal(), Right = FVector::CrossProduct(FVector::UpVector, Ahead).GetSafeNormal(), Up = FVector::CrossProduct(Ahead, Right);
-		for (float n = 1100.f * DeltaTime * HitStrength; n > Random.FRand(); n -= 1.f)
+		for (float n = 1700.f * DeltaTime * HitStrength; n > Random.FRand(); n -= 1.f)
 		{
 			const float Far = 60.f + 260.f * Random.FRand();
 			FParcel P;
 			P.Position = Eye + Ahead * Far + Right * Far * Random.FRandRange(-0.75f, 0.75f) + Up * Far * Random.FRandRange(-0.1f, 0.5f);
 			// They all come from the same splash, so they fly outward from it and fall together.
-			P.Velocity = (P.Position - HitPoint).GetSafeNormal() * Random.FRandRange(60.f, 260.f) + Random.GetUnitVector() * 25.f - FVector(0, 0, Random.FRandRange(60.f, 220.f));
+			P.Velocity = (P.Position - HitPoint).GetSafeNormal() * Random.FRandRange(60.f, 260.f) + Random.GetUnitVector() * 12.f - FVector(0, 0, Random.FRandRange(110.f, 200.f));
 			P.Age = 0.f;
 			P.Life = Random.FRandRange(0.3f, 0.7f);
-			P.Size = 3.f + 17.f * FMath::Square(Random.FRand());	// one sprite holds a dozen scattered drops
+			P.Size = 3.f + 11.f * FMath::Square(Random.FRand());	// one sprite holds a dozen scattered drops
+			if (Random.FRand() < 0.5f)
+			{
+				// Half of them are fine and stay around the strike.
+				const FVector Away = (Random.GetUnitVector() + HitNormal * 0.9f + FVector(0, 0, 0.3f)).GetSafeNormal();
+				P.Position = HitPoint + Away * (6.f + 100.f * FMath::Square(Random.FRand()));
+				P.Velocity = Away * Random.FRandRange(120.f, 520.f) + HitWay * 60.f;
+				P.Life = Random.FRandRange(0.12f, 0.45f);
+				P.Size = 2.5f + 8.f * FMath::Cube(Random.FRand());
+			}
 			P.Growth = 0.f;
 			P.Opacity = 0.45f + 0.55f * Random.FRand();
 			P.Drag = 0.8f;
@@ -468,15 +477,11 @@ void UWaterSpray::Draw(const FVector& Eye)
 		{
 			Along = Seen > 1.f ? Along / Seen : FVector::CrossProduct(ToEye, FVector::RightVector).GetSafeNormal();
 			Side = FVector::CrossProduct(ToEye, Along);
-			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : P.Dirt > 0.99f ? 0.08f : 0.05f + 0.62f * FMath::Square(FMath::Frac(P.Life * 97.f)));
+			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : P.Dirt > 0.99f ? 0.08f : 0.05f + 0.42f * FMath::Square(FMath::Frac(P.Life * 97.f)));
 			Alpha *= FMath::Clamp((P.Life - P.Age) / (P.Life * 0.4f), 0.f, 1.f);
 			if (P.Kind == Jet)
 			{
-				Alpha *= 0.45f;	// the ribbon carries most of the jet, these only fray it
-				Length = FMath::Max(Length, Width * 2.2f);
-				// Far out no single sprite may stand out, so the end of the jet is one fine cloud.
-				const float Out = FMath::Clamp((P.Age - 0.09f) * 5.f, 0.f, 1.f);
-				Alpha = FMath::Min(Alpha, FMath::Lerp(1.f, 0.27f, Out)) * FMath::Lerp(1.f, P.Spin, FMath::Clamp(0.3f + P.Age * 40.f, 0.f, 1.f) * FMath::Clamp(1.2f - P.Age * 2.6f, 0.15f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
+				Length = Width = Alpha = 0.f;	// the ribbon shows these
 			}
 		}
 		else if (P.Kind == Burst)
@@ -607,7 +612,7 @@ void UWaterSpray::DrawJet(const FVector& Eye)
 		const FVector Side = FVector::CrossProduct(ToEye, Way).GetSafeNormal();
 		// The film covers 3 m of flight. Further out its last meter is drawn out and widened.
 		const float Past = FMath::Max(0.f, Run - 210.f);
-		const float Half = 18.75f * FMath::Lerp(0.45f, 1.f, FMath::Clamp(Run / 110.f, 0.f, 1.f)) * (1.f + Past / 520.f);
+		const float Half = 13.5f * FMath::Lerp(0.45f, 1.f, FMath::Clamp(Run / 110.f, 0.f, 1.f)) * (1.f + Past / 520.f);
 		const double U = Past > 0.f ? 0.70 + 0.29 * (1.0 - FMath::Exp(-Past / 330.0)) : Run / 300.0;
 		// It thins out toward the longest reach, and over its last step into the splash.
 		const float Show = Last > First ? FMath::Clamp((Steps - First - t) / 8.0, 0.0, 1.0) * FMath::Clamp(Length - t, 0.0, 1.0) : 0.f;
@@ -651,7 +656,11 @@ void UWaterSpray::DrawHit(const FVector& Eye, float DeltaTime)
 			Tan.Add(FProcMeshTangent(1, 0, 0));
 		}
 	};
-	Quad(Middle, Slide * 50.f, Across * 50.f, Shot, FMath::SmoothStep(0.15f, 0.8f, Onto));
+	// Each view is a wide spray over a small dense burst from another moment, so drops come in two sizes around a white core.
+	const int32 Other = (Shot + 7) & 15;
+	const float Above = FMath::SmoothStep(0.15f, 0.8f, Onto), Beside = FMath::SmoothStep(1.0f, 0.45f, Onto);
+	Quad(Middle, Slide * 38.f, Across * 38.f, Shot, Above * 0.8f);
+	Quad(Middle + ToEye, Across * 19.f, Slide * -19.f, Other, Above);
 	// Along the skin: up is the normal as the eye sees it, right is the side the water runs off to.
 	FVector Right = FVector::CrossProduct(ToEye, HitNormal).GetSafeNormal(UE_SMALL_NUMBER, Across);
 	if ((Right | Slide) < 0.f)
@@ -659,6 +668,7 @@ void UWaterSpray::DrawHit(const FVector& Eye, float DeltaTime)
 		Right = -Right;
 	}
 	const FVector Rise = FVector::VectorPlaneProject(HitNormal, ToEye);
-	Quad(Middle + Rise * 25.f, Right * 50.f, Rise * 50.f, 16 + Shot, FMath::SmoothStep(1.0f, 0.45f, Onto));
+	Quad(Middle + Rise * 19.f, Right * 38.f, Rise * 38.f, 16 + Shot, Beside * 0.8f);
+	Quad(Middle + Rise * 9.5f + ToEye, Right * -19.f, Rise * 19.f, 16 + Other, Beside);
 	UpdateMeshSection(2, P, Up, Uv, Tint, Tan);
 }

@@ -28,25 +28,39 @@ void UWashPaint::Setup(FIntPoint Size, UMaterialInterface* Brush)
 	for (int32 i = 0; i < MaxDraws; ++i)
 	{
 		Brushes.Add(UMaterialInstanceDynamic::Create(Brush, this));
+		if (Hard > 0.f)
+		{
+			Brushes.Last()->SetScalarParameterValue(TEXT("Hard"), Hard);
+		}
 	}
 	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_WashFade")), this);
 	M->SetScalarParameterValue(TEXT("Drain"), Drain);
 	Fade = M;
 }
 
-void UWashPaint::Paint(const FWashBrush& Brush)
+void UWashPaint::Paint(const FWashBrush& Brush, bool bFirst)
 {
+	// With much to paint, strokes merge more readily, so none is lost.
+	const float Reach = Queue.Num() < PerDraw * MaxDraws / 2 ? 0.3f : 0.6f;
 	for (FWashBrush& B : Queue)
 	{
-		if (FMath::IsNearlyEqual(B.Radius, Brush.Radius, 0.5f) && FVector::DistSquared(B.Position, Brush.Position) < FMath::Square(Brush.Radius * 0.3f))
+		if (FMath::IsNearlyEqual(B.Radius, Brush.Radius, 0.5f) && FVector::DistSquared(B.Position, Brush.Position) < FMath::Square(Brush.Radius * Reach))
 		{
 			B.Wash += Brush.Wash;
 			B.Wet += Brush.Wet;
 			B.Silt += Brush.Silt;
+			if (bFirst)
+			{
+				Swap(B, Queue[0]);
+			}
 			return;
 		}
 	}
-	if (Queue.Num() < PerDraw * MaxDraws * 2)
+	if (bFirst)
+	{
+		Queue.Insert(Brush, 0);
+	}
+	else if (Queue.Num() < PerDraw * MaxDraws * 2)
 	{
 		Queue.Add(Brush);
 	}
@@ -95,7 +109,7 @@ void UWashPaint::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompo
 		{
 			if (FVector::DistSquared(Samples[s], B.Position) < FMath::Square(B.Radius * 0.85f))
 			{
-				SampleWash[s] += B.Wash;
+				SampleWash[s] += B.Wash / CleanAt;
 			}
 		}
 	}

@@ -18,6 +18,9 @@ namespace
 	};
 	static_assert(UE_ARRAY_COUNT(Others) == FSkinFlow::Shapes - 1);
 	constexpr float Cell = 6.f;
+	float FlowRate = 2.f, FlowSilt = 60.f;
+	FAutoConsoleVariableRef CFlowRate(TEXT("wash.Flow"), FlowRate, TEXT("Washing per second by water running off"));
+	FAutoConsoleVariableRef CFlowSilt(TEXT("wash.Silt"), FlowSilt, TEXT("Brown the running water leaves behind"));
 
 	FVector Point(int32 Shape, int32 i)
 	{
@@ -174,9 +177,9 @@ void FSkinFlow::Step(float DeltaTime, UWashPaint& Paint, FRandomStream& Random, 
 			FWashBrush B;
 			B.Position = R.P;
 			B.Radius = R.Radius * (0.7f + 0.5f * R.Water);
-			B.Wash = 19.f * R.Water * H;
+			B.Wash = FlowRate * R.Water * H;
 			B.Wet = 9.f * H;
-			B.Silt = (26.f * R.Silt - 0.6f) * R.Water * H;
+			B.Silt = (FlowSilt * R.Silt - 0.6f) * R.Water * H;
 			Paint.Paint(B);
 			// Water lets go where the skin faces the ground, and at the feet.
 			if (R.Water <= 0.f || R.P.Z < 1.5f || (Normal.Z < -0.75f && Random.FRand() < H * 9.f))
