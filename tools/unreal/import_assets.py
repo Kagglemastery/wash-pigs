@@ -50,12 +50,14 @@ def textures():
         srgb, kind = n.endswith(("_BC", "_Diffuse")), CS.TC_MASKS
         if srgb:
             kind = CS.TC_DEFAULT
-        elif n.endswith("_N") or "nor_gl" in n:
+        elif n.endswith(("_N", "CoatN")) or "nor_gl" in n:
             kind = CS.TC_NORMALMAP
             tex.set_editor_property("flip_green_channel", "nor_gl" in p.stem)
         elif n == "T_Pig_Pos":
             kind = CS.TC_HDR
             tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        elif n == "T_Pig_Coat":
+            kind = CS.TC_BC7
         elif n == "T_Spray" or n.startswith("T_Film"):
             kind = CS.TC_MASKS
         tex.set_editor_property("compression_settings", kind)

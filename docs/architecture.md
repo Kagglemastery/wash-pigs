@@ -13,7 +13,7 @@ How the video washes, and what the game follows: one fast swipe (about a third o
 | Player | First-person character at phone height (1.7 m eye, standing on the pen's kerb). 66 degree FOV. The hose arm moves first, the phone hand follows on a damped spring (`FollowAim`), swings past a little and tips into turns. A slow, mostly sideways drift and footsteps come on top: about 4 px per 0.1 s at 1024 wide, like the stabilised phone in the footage. |
 | Water jet | `WaterSpray`, no Niagara. The jet is a curved ribbon and the hit a wide spray over a small dense burst, seen from above or from the side. Both play 16 filmed moments in shuffled order at 30 fps. The films come from a liquid simulation: `tools/art/sim_water.py` (Blender, FLIP) saves the particles, `film_jet.py` and `film_hit.py` film them into `T_FilmJet` and `T_FilmHit`. Ballistic lumps still steer the ribbon, trace against the pen and pigs, wash, and throw loose drops, mist and dark chips. Drops are drawn in the `M_Spray` shader, eight to a sprite. A few drops fall between the lens and the pig. |
 | Washing | Each pig owns a 1024 render target in its unique UVs. One slow pass peels a lane about as wide as the jet, with a ragged edge and a few islands of thick mud left behind. The jet's strokes go before runoff in the paint queue. `SkinFlow` runs rivulets over the rest-pose skin: thrown out by the jet, pulled downhill, slowed by bristles. They mostly stain and drip, and strip little. The feel is tuned live with the `wash.*` console variables (`Tune` in `Pig.cpp`, `SkinFlow.cpp`). `tools/unreal/shots_mud.json` films one pass, a rinse and the result. |
-| Mud pattern | `T_Pig_Mud` lays mud along the baked coat. Fine specks from `T_Coat` break its edges into pinpricks. A thin tan film lies under and around it and goes with the first water. |
+| Mud pattern | `tools/art/bake_coat.py` grows 150,000 matted clumps along the lie of the hair and draws them into the pig's UVs: `T_Pig_Coat` (height, openness, order of letting go, mud per body part) and `T_Pig_CoatN` (relief). `M_Pig` uses them for relief, dark gaps, sky occlusion and a small parallax, and mixes four muds by pig, region and dampness. Fine specks from `T_Coat` break the edges. A thin tan film lies under and around it and goes with the first water. |
 | Runoff | Target channels: R mud washed off, G wetness, B brown water. `M_WashFade` drains G and B ten times a second, at the rate in `WashPaint.Drain`. Dirty drops that land feed up to 70 slow brown streams on the floor (`Pen.Runoff`), which wander towards the gutter and thin out. The jet pushes them aside. |
 | Skin | `M_Pig`: a mud film over skin, plus 36,000 real bristles in the mesh that share the UVs of their root, so they are muddy or clean with the skin. Wetness lowers roughness. |
 | Pig sculpt | `pig_head.py` and `pig_body.py` reshape the source mesh (`shape`), add folds for the baked normal map (`detail`) and make three body shapes (`variant`). Vertex order and UVs never change. |
@@ -58,7 +58,7 @@ Mouse aims, WASD walks, left button sprays, Esc quits. A gamepad works too.
     blender -b --factory-startup -P tools/art/build_debris.py
     blender -b --factory-startup -P tools/art/build_outside.py
     python tools/art/make_lens.py
-    python tools/art/make_pelt.py
+    blender -b --factory-startup -P tools/art/bake_coat.py
     python tools/audio/make_sounds.py
     blender -b --factory-startup -P tools/art/bake_pig.py
     blender -b --factory-startup -P tools/art/build_pig.py -- --save SourceArt/pig/pig.blend --export SourceArt/export
