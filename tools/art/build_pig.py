@@ -97,6 +97,10 @@ def bristles(ob, count=36000, seed=3):
     up = (mid[:, 2] - lo[2]) / (hi[2] - lo[2])
     along = (mid[:, 1] - lo[1]) / (hi[1] - lo[1])  # 0 at the snout, which faces -Y
     area *= np.where(up < 0.10, 0.0, np.clip((up - 0.05) * 4, 0.25, 1)) * np.where(along < 0.10, 0.1, 1)
+    # None on the leaves of the ears either: single hairs there read as a saw-toothed rim.
+    ears = {g.index for g in ob.vertex_groups if g.name.startswith("ear")}
+    leaf = np.array([min(1.0, sum(g.weight for g in v.groups if g.group in ears)) for v in me.vertices])
+    area *= np.clip(1 - 2.5 * leaf[tv].mean(1), 0, 1)
     pick = rng.choice(len(tv), count, p=area / area.sum())
     u, v = rng.random((2, count))
     u, v = np.where(u + v > 1, 1 - u, u), np.where(u + v > 1, 1 - v, v)

@@ -148,6 +148,7 @@ def sculpt(ob):
     import pig_body, pig_head
     e = edges(ob)
     put(ob, pig_body.shape(pig_head.shape(coords(ob), e), e))
+    pig_head.thin(ob, e)
 
 
 def variant(ob, k):

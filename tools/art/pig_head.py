@@ -182,6 +182,23 @@ def shape(p, e):
     return p + (skull(p0) - p0) * on * (1 - EARW)[:, None]
 
 
+def thin(ob, e):
+    """Bring the two faces of each ear leaf together, never by more than a third of the way through."""
+    from mathutils.bvhtree import BVHTree
+    me = ob.data; me.update()
+    p = P.coords(ob)
+    tree = BVHTree.FromPolygons([tuple(v) for v in p], [list(f.vertices) for f in me.polygons])
+    n = np.array([v.normal[:] for v in me.vertices], float)
+    d = np.zeros(len(p))
+    for i in np.nonzero(EARW > .01)[0]:
+        inward = Vector(-n[i])
+        hit = tree.ray_cast(Vector(p[i]) + inward * 1e-4, inward, .05)
+        if hit[3] is not None:
+            d[i] = min(.0045, .3 * (hit[3] + 1e-4))
+    q = P.relax(p - n * (d * EARW)[:, None], e, .4 * EARW, 3)
+    P.put(ob, q)
+
+
 def wobble(p, f, s):
     """Smooth pseudo-random field in about -1..1; f is roughly cycles per unit, s a seed."""
     r = np.random.default_rng(s); o = 0

@@ -65,6 +65,8 @@ void APig::BeginPlay()
 {
 	Super::BeginPlay();
 	Random.Initialize(GetTypeHash(GetFName()));
+	// No two the same size: pigs of one age still differ by a hand in length.
+	Size *= Random.FRandRange(0.91f, 1.05f);
 	SetActorScale3D(FVector(Size));
 	Mesh->SetSkinnedAssetAndUpdate(Load<USkeletalMesh>(Shape ? *FString::Printf(TEXT("/Game/Pig/SK_Pig_%d"), Shape) : TEXT("/Game/Pig/SK_Pig")));
 	Mesh->SetMaterial(0, Load<UMaterialInterface>(TEXT("/Game/Materials/M_Pig")));
@@ -386,6 +388,17 @@ void APig::Tick(float DeltaTime)
 	Pose.Tail = TailS.Step(Swing - Side * 0.05f, 4.5f, 0.6f, DeltaTime);
 	Pose.TailLift = TailLiftS.Step(Stride * 6.f * FMath::Sin(2.f * Beat), 2.2f, 0.4f, DeltaTime);
 
+	// Eyes: a quick blink now and then, and shut against water on the head.
+	BlinkIn -= DeltaTime;
+	BlinkTime += DeltaTime;
+	if (BlinkIn < 0.f)
+	{
+		BlinkIn = Random.FRandRange(1.5f, 7.f);
+		BlinkTime = 0.f;
+	}
+	const float Blink = HeadWet > 0.f || BlinkTime < 0.13f ? 1.f : 0.f;
+	Shut = FMath::FInterpConstantTo(Shut, Blink, DeltaTime, Blink > Shut ? 14.f : 7.f);
+
 	// Belly, jowls and hams sway heavily. The skin dents under the jet and is flat again a tenth of a second later.
 	const float Breath = 0.35f * FMath::Sin(Clock * 2.f + Random.GetInitialSeed() % 11);
 	FleshZ.Step(Stride * 0.9f * FMath::Sin(2.f * Beat) + Breath, 3.6f, 0.4f, DeltaTime);
@@ -394,6 +407,7 @@ void APig::Tick(float DeltaTime)
 	if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0)))
 	{
 		const FVector Sideways = GetActorRightVector() * FMath::Clamp(FleshX.X, -3.f, 3.f) + FVector(0, 0, FMath::Clamp(FleshZ.X, -2.f, 2.f));
+		M->SetScalarParameterValue(TEXT("Blink"), Shut);
 		M->SetVectorParameterValue(TEXT("Flesh"), FLinearColor(Sideways.X, Sideways.Y, Sideways.Z, 0.f));
 		M->SetVectorParameterValue(TEXT("DentAt"), FLinearColor(DentAt.X, DentAt.Y, DentAt.Z, Dent));
 	}

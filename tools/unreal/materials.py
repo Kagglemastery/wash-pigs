@@ -219,6 +219,8 @@ float3 stained = lerp(skin, lerp(skin, float3(0.235, 0.130, 0.066), 0.78), stain
 stained = lerp(stained, MudOchre.rgb * float3(0.56, 0.42, 0.29), silt * 0.85);
 stained = lerp(stained, stained * 0.40 + film * 0.50, saturate(thin) * 0.86);
 float3 c = lerp(stained, mud, cover * 0.94);
+// Washed shins keep a brown film, thickest at the foot, so they are not the same wax colour all the way down.
+c *= lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.66, 0.58), STEP(p.z, 24, 6) * STEP(spots * 0.4 + dots * 0.6, 0.30, 0.70) * (1 - cover) * (1 - strand));
 // Ears are never spotless: grime sits on them in patches and dulls the pink.
 float ears = STEP(abs(p.x), 8.0, 11.0) * STEP(p.y, 52, 58) * STEP(p.z, 44, 49);
 c = lerp(c, c * float3(0.66, 0.55, 0.47), ears * (0.18 + 0.62 * STEP(spots * 0.45 + dots * 0.55, 0.45, 0.72)) * (1 - 0.6 * cover));
@@ -246,6 +248,12 @@ float rs = max(lerp(0.06, 0.29, STEP(orm.g, 0.20, 0.34)), 0.80 * orm.g * (1 - 0.
 float3 ball = side - float3(4.9, 66.9, 48.1);
 float iris = 1 - STEP(length(ball * float3(1.0, 0.75, 1.55)), 0.62, 0.95);
 float lash = (1 - STEP(length(ball * float3(0.8, 0.6, 1.0)), 0.75, 1.5)) * STEP(ball.z, 0.1, 0.7) * (1 - iris);
+// A shut eye is lid skin with a dark seam.
+float shut = (1 - STEP(length(ball * float3(1.0, 0.7, 1.0)), 0.85, 1.25)) * Blink;
+iris *= 1 - Blink;
+lash *= 1 - Blink;
+c = lerp(c, around * SkinTone.rgb * 0.85, shut * (1 - strand));
+c = lerp(c, c * float3(0.30, 0.24, 0.23), shut * (1 - STEP(abs(ball.z + 0.1 * ball.y * ball.y), 0.07, 0.22)) * (1 - strand));
 float hole = 1 - STEP(length((side - float3(1.35, 82.4, 38.8)) * float3(1.15, 0.7, 0.85)), 0.55, 1.0);
 c = lerp(c, c * float3(0.40, 0.38, 0.38), lash * (1 - strand));
 c = lerp(c, float3(0.010, 0.008, 0.007), iris * (1 - strand));
@@ -627,7 +635,7 @@ def main():
     noise, ripple = tex("T_Noise"), tex("T_Ripple_N")
     std = {"Rough": ("ROUGHNESS", 1), "Normal": ("NORMAL", 3)}
     build("M_Pig", PIG, dict(UV=UV0, VN=NORMAL, Hair=UV1, BC=tex("T_Pig_BC"), Mud=tex("T_Pig_Mud"), ORM=tex("T_Pig_ORM"), N=tex("T_Pig_N"), Pos=tex("T_Pig_Pos"), Wash=("texparam", "T_Black"),
-                             Coat=tex("T_Coat"), Pelt=tex("T_Pig_Coat"), PeltN=tex("T_Pig_CoatN"), Noise=noise, StartWash=0.0, Need=0.20, GrainNeed=2.9, Clumps=0.0, Baked=5.0, Patchiness=0.3, Seed=0.0, Tint=0.0, Wet=0.80, Detail=1.9, NormalStrength=2.6, Relief=2.1, Hollow=0.34, Depth=1.0, SkinScatter=0.42,
+                             Coat=tex("T_Coat"), Pelt=tex("T_Pig_Coat"), PeltN=tex("T_Pig_CoatN"), Noise=noise, StartWash=0.0, Need=0.20, GrainNeed=2.9, Clumps=0.0, Baked=5.0, Patchiness=0.3, Seed=0.0, Tint=0.0, Wet=0.80, Detail=1.9, Blink=0.0, NormalStrength=2.6, Relief=2.1, Hollow=0.34, Depth=1.0, SkinScatter=0.42,
                              MudOlive=(0.080, 0.0600, 0.0325, 1.0), MudGrey=(0.083, 0.067, 0.048, 1.0), MudOchre=(0.084, 0.052, 0.025, 1.0), MudUmber=(0.031, 0.020, 0.011, 1.0), SkinTone=(0.385, 0.358, 0.392, 1.0)),
           {**std, "Scatter": ("OPACITY", 1), "Spec": ("SPECULAR", 1), "AO": ("AMBIENT_OCCLUSION", 1)},
           profile=profile() if FILTER in "M_Pig" else None, shift=(PIG_SHIFT, dict(UV=UV0, Hair=UV1, Pos=tex("T_Pig_Pos"), VN=NORMAL, Flesh=(0.0, 0.0, 0.0, 0.0), DentAt=(0.0, 0.0, -1000.0, 0.0))), shading_model=S.MSM_SUBSURFACE_PROFILE, used_with_skeletal_mesh=True)

@@ -111,5 +111,6 @@ private:
 	FVector DentAt = FVector::ZeroVector;
 	float Dent = 0.f;
 	float EarTimer = 1.f;
+	float BlinkIn = 2.f, BlinkTime = 10.f, Shut = 0.f;
 	float GruntTimer = 5.f;
 };
