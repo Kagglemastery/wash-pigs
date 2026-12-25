@@ -33,7 +33,7 @@ bool APig::bHold = false;
 /** How the jet takes mud off. Console variables, so that variants can be compared without a build. */
 namespace Tune
 {
-	float Radius = 6.f, Rate = 150.f, Undercut = 1.f, Halo = 1.5f, Hard = 0.45f, Need = 0.20f, Grain = 1.3f, Clumps = 16.f, Drain = 0.93f;
+	float Radius = 9.5f, Rate = 300.f, Undercut = 1.f, Halo = 1.5f, Hard = 0.25f, Need = 0.20f, Grain = 1.6f, Clumps = 4.f, Drain = 0.93f, Baked = 2.5f;
 	FAutoConsoleVariableRef CRadius(TEXT("wash.Radius"), Radius, TEXT("Half width of the scoured lane, cm"));
 	FAutoConsoleVariableRef CRate(TEXT("wash.Rate"), Rate, TEXT("Washing per second"));
 	FAutoConsoleVariableRef CUndercut(TEXT("wash.Undercut"), Undercut, TEXT("Extra rate next to clean skin"));
@@ -42,6 +42,7 @@ namespace Tune
 	FAutoConsoleVariableRef CNeed(TEXT("wash.Need"), Need, TEXT("Washing the thinnest mud needs"));
 	FAutoConsoleVariableRef CGrain(TEXT("wash.Grain"), Grain, TEXT("Extra washing the bristle clumps need"));
 	FAutoConsoleVariableRef CClumps(TEXT("wash.Clumps"), Clumps, TEXT("Extra washing caked spots need"));
+	FAutoConsoleVariableRef CBaked(TEXT("wash.Baked"), Baked, TEXT("How much longer baked-on islands hold out"));
 	FAutoConsoleVariableRef CDrain(TEXT("wash.Drain"), Drain, TEXT("Share of brown water left after a tenth of a second"));
 }
 
@@ -90,6 +91,7 @@ void APig::BeginPlay()
 		M->SetScalarParameterValue(TEXT("Need"), Tune::Need);
 		M->SetScalarParameterValue(TEXT("GrainNeed"), Tune::Grain);
 		M->SetScalarParameterValue(TEXT("Clumps"), Tune::Clumps);
+		M->SetScalarParameterValue(TEXT("Baked"), Tune::Baked);
 		M->SetScalarParameterValue(TEXT("StartWash"), StartWash);
 		M->SetScalarParameterValue(TEXT("Patchiness"), Patchiness);
 		M->SetScalarParameterValue(TEXT("Seed"), Random.FRandRange(0.f, 100.f));
@@ -438,6 +440,21 @@ float APig::GetDirtAt(const FHitResult& Hit) const
 		}
 	}
 	return FMath::Clamp(1.1f - Wash, 0.f, 1.f);
+}
+
+float APig::GetDirtAround(const FHitResult& Hit) const
+{
+	const FVector P = FSkinFlow::ToBase(ToRest(Hit.BoneName, Hit.ImpactPoint), Shape);
+	float Sum = 0.f, Num = 0.f;
+	for (int32 i = 0; i < Paint->Samples.Num(); ++i)
+	{
+		if (FVector::DistSquared(P, Paint->Samples[i]) < FMath::Square(17.f))
+		{
+			Sum += FMath::Clamp(1.1f - Paint->SampleWash[i], 0.f, 1.f);
+			Num += 1.f;
+		}
+	}
+	return Num > 0.f ? FMath::Min(1.f, 1.6f * Sum / Num) : 0.f;
 }
 
 void APig::SetStartWash(float Wash)

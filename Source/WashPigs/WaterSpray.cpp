@@ -374,7 +374,9 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 			Dirt = Pig->GetDirtAt(Hit);
 			Pig->OnWater(Hit, H.Value.Velocity.GetSafeNormal(), Amount * 1.25f);
 			bHitPig = true;
-			HitDirt = FMath::Lerp(HitDirt, Dirt, 0.04f);
+			const float Around = Pig->GetDirtAround(Hit);
+			HitDirt = FMath::Lerp(HitDirt, Around, 0.04f);
+			Dirt = FMath::Max(Dirt, Around);
 			if (Random.FRand() < 0.30f * FMath::Square(Dirt))
 			{
 				Chip(Hit, H.Value.Velocity, Dirt);
@@ -387,8 +389,9 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 		}
 		else if (APen* Pen = Cast<APen>(Hit.GetActor()))
 		{
-			Dirt = 0.6f * Pen->OnWater(Hit, H.Value.Velocity, Amount * 1.25f);
+			Dirt = 0.8f * Pen->OnWater(Hit, H.Value.Velocity, Amount * 1.25f);
 			bHitPig = false;
+			HitDirt = FMath::Lerp(HitDirt, Dirt, 0.04f);
 		}
 		Splash(Hit, H.Value.Velocity, Dirt, 1.f);
 		Landed += Hit.ImpactPoint;
@@ -419,6 +422,7 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 			P.Age = 0.f;
 			P.Life = Random.FRandRange(0.3f, 0.7f);
 			P.Size = 3.f + 11.f * FMath::Square(Random.FRand());	// one sprite holds a dozen scattered drops
+			float Muddy = 0.f;
 			if (Random.FRand() < 0.5f)
 			{
 				// Half of them are fine and stay around the strike.
@@ -427,12 +431,13 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 				P.Velocity = Away * Random.FRandRange(120.f, 520.f) + HitWay * 60.f;
 				P.Life = Random.FRandRange(0.12f, 0.45f);
 				P.Size = 2.5f + 8.f * FMath::Cube(Random.FRand());
+				Muddy = HitDirt * Random.FRandRange(0.3f, 0.95f);
 			}
 			P.Growth = 0.f;
 			P.Opacity = 0.45f + 0.55f * Random.FRand();
 			P.Drag = 0.8f;
 			P.Spin = 0.f;
-			P.Dirt = 0.f;
+			P.Dirt = Muddy;
 			P.Kind = Drops;
 			P.Cell = Random.RandRange(0, 3);
 			Add(P);
@@ -639,12 +644,11 @@ void UWaterSpray::DrawHit(const FVector& Eye, float DeltaTime)
 	const FVector Across = FVector::CrossProduct(HitNormal, Slide);
 	const int32 Shot = Frame(GetWorld()->GetTimeSeconds() + 0.017f);
 	const FVector Middle = HitPoint + ToEye * 7.f;
-	const uint8 Dirt = uint8(FMath::Clamp(HitDirt * 0.35f, 0.f, 1.f) * 255.f);
 	TArray<FVector> P, Up;
 	TArray<FVector2D> Uv;
 	TArray<FColor> Tint;
 	TArray<FProcMeshTangent> Tan;
-	const auto Quad = [&](const FVector& Center, const FVector& Right, const FVector& Top, int32 Cell, float Alpha)
+	const auto Quad = [&](const FVector& Center, const FVector& Right, const FVector& Top, int32 Cell, float Alpha, float Brown)
 	{
 		const FVector2D From((Cell & 7) / 8.0, (Cell >> 3) / 4.0);
 		for (const FVector2D& c : { FVector2D(0, 1), FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1) })
@@ -652,15 +656,16 @@ void UWaterSpray::DrawHit(const FVector& Eye, float DeltaTime)
 			P.Add(Center + Right * (c.X * 2 - 1) + Top * (1 - c.Y * 2));
 			Up.Add(ToEye);
 			Uv.Add(From + FVector2D((0.004 + 0.992 * c.X) / 8.0, (0.004 + 0.992 * c.Y) / 4.0));
-			Tint.Add(FColor(Dirt, 0, 0, uint8(255.f * FMath::Clamp(Alpha * HitShow, 0.f, 1.f))));
+			Tint.Add(FColor(uint8(255.f * FMath::Clamp(HitDirt * Brown, 0.f, 1.f)), 0, 0, uint8(255.f * FMath::Clamp(Alpha * HitShow, 0.f, 1.f))));
 			Tan.Add(FProcMeshTangent(1, 0, 0));
 		}
 	};
+	// The spray carries the mud away. The core is still clean water.
 	// Each view is a wide spray over a small dense burst from another moment, so drops come in two sizes around a white core.
 	const int32 Other = (Shot + 7) & 15;
 	const float Above = FMath::SmoothStep(0.15f, 0.8f, Onto), Beside = FMath::SmoothStep(1.0f, 0.45f, Onto);
-	Quad(Middle, Slide * 38.f, Across * 38.f, Shot, Above * 0.8f);
-	Quad(Middle + ToEye, Across * 19.f, Slide * -19.f, Other, Above);
+	Quad(Middle, Slide * 38.f, Across * 38.f, Shot, Above * 0.9f, 0.5f);
+	Quad(Middle + ToEye, Across * 19.f, Slide * -19.f, Other, Above, 0.08f);
 	// Along the skin: up is the normal as the eye sees it, right is the side the water runs off to.
 	FVector Right = FVector::CrossProduct(ToEye, HitNormal).GetSafeNormal(UE_SMALL_NUMBER, Across);
 	if ((Right | Slide) < 0.f)
@@ -668,7 +673,7 @@ void UWaterSpray::DrawHit(const FVector& Eye, float DeltaTime)
 		Right = -Right;
 	}
 	const FVector Rise = FVector::VectorPlaneProject(HitNormal, ToEye);
-	Quad(Middle + Rise * 19.f, Right * 38.f, Rise * 38.f, 16 + Shot, Beside * 0.8f);
-	Quad(Middle + Rise * 9.5f + ToEye, Right * -19.f, Rise * 19.f, 16 + Other, Beside);
+	Quad(Middle + Rise * 19.f, Right * 38.f, Rise * 38.f, 16 + Shot, Beside * 0.9f, 0.5f);
+	Quad(Middle + Rise * 9.5f + ToEye, Right * -19.f, Rise * 19.f, 16 + Other, Beside, 0.08f);
 	UpdateMeshSection(2, P, Up, Uv, Tint, Tan);
 }

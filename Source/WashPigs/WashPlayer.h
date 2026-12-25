@@ -100,6 +100,7 @@ private:
 		FVector Eye, EyeEnd, Look, LookEnd, Aim, AimEnd;
 		float Seconds = 2.f, Settle = 0.f;
 		float Wash = -1.f;	// 0 to 1: how far into the wash the herd is, -1 leaves it alone
+		float Floor = -9.f;	// how clean the floor starts, -9 leaves it alone
 		int32 Frames = 1;
 		bool bSpray = true;
 		bool bKeys = false;	// play with simulated keys and mouse instead of driving the camera

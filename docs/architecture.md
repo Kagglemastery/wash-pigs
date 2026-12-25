@@ -5,6 +5,8 @@ Goal: stand at a pen of about a dozen muddy pigs and hose them clean. No timer, 
 ## Core loop
 Aim the hose, spray, mud breaks up in ragged patches, brown water runs off, pink skin shows, the pig reacts, move to the next. A pig is clean at 95%.
 
+How the video washes, and what the game follows: one fast swipe (about a third of a second across a pig) strips a full pink lane with a torn edge. The spray is brown over mud and white over clean skin. The slab starts under tan sludge: the jet cuts it to near-black concrete and rolls a wave ahead of itself (`APen`, `StartWash`). Reference shots start with the floor already hosed, so they stay comparable. `tools/unreal/shots_feel.json` films swipes over floor and pig.
+
 ## Systems (Unreal)
 | System | Approach |
 |---|---|

@@ -1,0 +1,7 @@
+[
+  {"name": "floor", "eye": [200, -60, 175], "look": [200, -190, 0], "aim": [290, -175, 0], "aimEnd": [110, -165, 0], "floor": -0.35, "settle": 0.1, "seconds": 1.2, "frames": 6, "hold": true},
+  {"name": "back", "eye": [200, -60, 175], "look": [200, -190, 0], "aim": [110, -190, 0], "aimEnd": [290, -205, 0], "settle": 0.0, "seconds": 1.2, "frames": 6, "hold": true},
+  {"name": "sweep", "eye": [330, -300, 175], "look": [365, -420, 55], "aim": [430, -420, 66], "aimEnd": [320, -412, 66], "settle": 0.15, "seconds": 0.8, "frames": 6, "hold": true},
+  {"name": "rinse", "eye": [330, -300, 175], "look": [365, -420, 55], "aim": [320, -412, 52], "aimEnd": [430, -420, 52], "settle": 0.0, "seconds": 0.8, "frames": 6, "hold": true},
+  {"name": "after", "eye": [330, -300, 175], "look": [365, -420, 55], "aim": [150, -300, 0], "aimEnd": [150, -300, 0], "settle": 0.0, "seconds": 0.6, "frames": 1, "hold": true}
+]

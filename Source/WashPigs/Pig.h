@@ -26,6 +26,8 @@ public:
 	float GetCircleRadius() const { return 19.f * Size; }
 	/** How dirty the spot is, for tinting the splash. */
 	float GetDirtAt(const FHitResult& Hit) const;
+	/** Mud within a hand's width, 0 to 1. The jet cleans the spot it hits at once, so its spray is colored by what lies around. */
+	float GetDirtAround(const FHitResult& Hit) const;
 	float GetCleanShare() const;
 	void SetStartWash(float Wash);
 

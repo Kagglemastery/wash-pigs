@@ -36,10 +36,16 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	/** Below zero, sludge covers the whole slab. */
+	float StartWash = -0.35f;
+	float WaveDebt = 0.f;
+	int32 Waves = 0;
+
 	struct FStream
 	{
 		FVector2D P, V;
 		float Radius, Silt, Left, Phase;
+		bool bWave = false;	// sludge rolling ahead of the jet
 	};
 	TArray<FStream> Streams;
 };

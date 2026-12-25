@@ -230,8 +230,8 @@ void AWashPlayer::Listen(float DeltaTime, const FVector& Eye)
 	Ease(SpraySound, bSpray ? 0.62f - 0.14f * Hit : 0.f, bSpray ? 14.f : 9.f);
 	SpraySound->SetPitchMultiplier(0.985f + 0.03f * FMath::PerlinNoise1D(Clock * 0.8f) + 0.02f * Kick);
 	Ease(SkinSound, Water->bHitPig ? Hit * (1.f - 0.75f * Dirt) : 0.f, 10.f);
-	Ease(MudSound, Water->bHitPig ? Hit * 1.15f * FMath::Sqrt(Dirt) : 0.f, 10.f);
-	Ease(FloorSound, Water->bHitPig ? 0.f : Hit * 0.9f, 10.f);
+	Ease(MudSound, Hit * (Water->bHitPig ? 1.15f : 0.55f) * FMath::Sqrt(Dirt), 10.f);
+	Ease(FloorSound, Water->bHitPig ? 0.f : Hit * (0.9f - 0.4f * Dirt), 10.f);
 	if (Hit > 0.f)
 	{
 		for (UAudioComponent* Sound : { SkinSound.Get(), MudSound.Get(), FloorSound.Get() })
@@ -314,6 +314,7 @@ void AWashGame::StartPlay()
 		S.Aim = Vec(TEXT("aim"), S.Look);
 		S.AimEnd = Vec(TEXT("aimEnd"), O->HasField(TEXT("aim")) ? S.Aim : S.LookEnd);
 		O->TryGetNumberField(TEXT("wash"), S.Wash);
+		O->TryGetNumberField(TEXT("floor"), S.Floor);
 		O->TryGetNumberField(TEXT("seconds"), S.Seconds);
 		O->TryGetNumberField(TEXT("settle"), S.Settle);
 		O->TryGetNumberField(TEXT("frames"), S.Frames);
@@ -356,6 +357,14 @@ void AWashGame::Film(float DeltaTime)
 	{
 		ShotTime += FApp::GetDeltaTime();
 		++ShotFrames;
+	}
+	// The reference shots show a floor that has been hosed for a while. A shot can ask for another one.
+	if (bCut && (Shot == 0 || S.Floor > -1.f))
+	{
+		for (TActorIterator<APen> It(GetWorld()); It; ++It)
+		{
+			It->SetStartWash(S.Floor > -1.f ? S.Floor : 0.38f);
+		}
 	}
 	if (bCut && S.Wash >= 0.f)
 	{
