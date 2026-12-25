@@ -12,6 +12,14 @@ namespace
 	constexpr float JetSpeed = 1850.f;		// cm/s
 	constexpr float JetRate = 1500.f;		// parcels per second
 	constexpr float Shutter = 1.f / 75.f;	// seconds of motion each sprite shows
+	constexpr int32 Steps = 32;				// pieces of the jet ribbon, each StepTime of flight long
+	constexpr float StepTime = 0.0135f;
+
+	/** Simulated frames run at video rate. The water is new in every one, so the order is shuffled and never repeats a frame. */
+	int32 Frame(float Seconds)
+	{
+		return (FMath::FloorToInt(Seconds * 30.f) * 7) & 15;
+	}
 }
 
 UWaterSpray::UWaterSpray(const FObjectInitializer& Initializer)
@@ -49,6 +57,37 @@ void UWaterSpray::BeginPlay()
 	CreateMeshSection(0, V, Index, N, UV, C, T, false);
 	SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Spray")));
 	SetBoundsScale(1.f);
+
+	// Sections 1 and 2 show water simulated in Blender: the jet as one ribbon, and the splash where it lands.
+	TArray<int32> Strip, Quads;
+	for (int32 i = 0; i < Steps; ++i)
+	{
+		for (const int32 k : { 0, 1, 3, 0, 3, 2 })
+		{
+			Strip.Add(i * 2 + k);
+		}
+	}
+	for (int32 i = 0; i < 2; ++i)
+	{
+		for (const int32 k : { 0, 1, 2, 0, 2, 3 })
+		{
+			Quads.Add(i * 4 + k);
+		}
+	}
+	for (const auto& [Section, Count, Triangles, Name] : { MakeTuple(1, (Steps + 1) * 2, &Strip, TEXT("/Game/Materials/M_WaterJet")), MakeTuple(2, 8, &Quads, TEXT("/Game/Materials/M_WaterHit")) })
+	{
+		TArray<FVector> P, Up;
+		TArray<FVector2D> Uv;
+		TArray<FColor> Tint;
+		TArray<FProcMeshTangent> Tan;
+		P.Init(FVector::ZeroVector, Count);
+		Up.Init(FVector::UpVector, Count);
+		Uv.Init(FVector2D::ZeroVector, Count);
+		Tint.Init(FColor(0, 0, 0, 0), Count);
+		Tan.Init(FProcMeshTangent(1, 0, 0), Count);
+		CreateMeshSection(Section, P, *Triangles, Up, Uv, Tint, Tan, false);
+		SetMaterial(Section, LoadObject<UMaterialInterface>(nullptr, Name));
+	}
 }
 
 void UWaterSpray::Add(const FParcel& P)
@@ -144,7 +183,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.RandRange(0, 3);
 		Add(P);
 	}
-	if (Random.FRand() < 0.24f)
+	if (false)
 	{
 		// The crown: a fan of streaks rooted at the impact. It shoots out and tears apart within a few frames.
 		FParcel P;
@@ -271,7 +310,7 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 	// Existing water first, so new water is not moved twice.
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(Water), false, GetOwner());
 	Query.bReturnPhysicalMaterial = false;
-	FVector Landed = FVector::ZeroVector;
+	FVector Landed = FVector::ZeroVector, Facing = FVector::ZeroVector, Coming = FVector::ZeroVector;
 	TArray<TPair<FHitResult, FParcel>> Hits;
 	for (int32 i = Parcels.Num() - 1; i >= 0; --i)
 	{
@@ -353,10 +392,16 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 		}
 		Splash(Hit, H.Value.Velocity, Dirt, 1.f);
 		Landed += Hit.ImpactPoint;
+		Facing += Hit.ImpactNormal;
+		Coming += H.Value.Velocity;
 	}
 	if (Hits.Num())
 	{
-		HitPoint = Landed / Hits.Num();
+		const FVector Now = Landed / Hits.Num();
+		const float Ease = HitShow > 0.05f && FVector::Dist(Now, HitPoint) < 50.f ? 1.f - FMath::Exp(-30.f * DeltaTime) : 1.f;
+		HitPoint = FMath::Lerp(HitPoint, Now, Ease);
+		HitNormal = FMath::Lerp(HitNormal, Facing.GetSafeNormal(), FMath::Min(Ease, 0.5f)).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		HitWay = Coming.GetSafeNormal();
 		HitStrength = FMath::Min(1.f, Hits.Num() * 1.2f / (JetRate * DeltaTime));
 	}
 
@@ -401,6 +446,8 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 	LastNozzle = Nozzle;
 	LastDirection = Direction;
 	Draw(Eye);
+	DrawJet(Eye);
+	DrawHit(Eye, DeltaTime);
 }
 
 void UWaterSpray::Draw(const FVector& Eye)
@@ -421,10 +468,11 @@ void UWaterSpray::Draw(const FVector& Eye)
 		{
 			Along = Seen > 1.f ? Along / Seen : FVector::CrossProduct(ToEye, FVector::RightVector).GetSafeNormal();
 			Side = FVector::CrossProduct(ToEye, Along);
-			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : P.Dirt > 0.99f ? 0.08f : 0.16f + 0.55f * FMath::Frac(P.Life * 97.f));
+			Length += Seen * Shutter * (P.Kind == Jet ? 0.5f : P.Dirt > 0.99f ? 0.08f : 0.05f + 0.62f * FMath::Square(FMath::Frac(P.Life * 97.f)));
 			Alpha *= FMath::Clamp((P.Life - P.Age) / (P.Life * 0.4f), 0.f, 1.f);
 			if (P.Kind == Jet)
 			{
+				Alpha *= 0.45f;	// the ribbon carries most of the jet, these only fray it
 				Length = FMath::Max(Length, Width * 2.2f);
 				// Far out no single sprite may stand out, so the end of the jet is one fine cloud.
 				const float Out = FMath::Clamp((P.Age - 0.09f) * 5.f, 0.f, 1.f);
@@ -483,4 +531,134 @@ void UWaterSpray::Draw(const FVector& Eye)
 	}
 	LastNum = Num;
 	UpdateMeshSection(0, V, N, UV, C, T);
+}
+
+/** The jet as one body of water. The ribbon runs through the parcels in the air, so it bends with a sweep and ends where they land. */
+void UWaterSpray::DrawJet(const FVector& Eye)
+{
+	FVector Sum[Steps];
+	int32 Num[Steps] = {};
+	for (FVector& P : Sum)
+	{
+		P = FVector::ZeroVector;
+	}
+	for (const FParcel& P : Parcels)
+	{
+		const int32 k = FMath::FloorToInt(P.Age / StepTime);
+		if (P.Kind == Jet && k < Steps)
+		{
+			Sum[k] += P.Position;
+			++Num[k];
+		}
+	}
+	const float Seconds = GetWorld()->GetTimeSeconds();
+	const double Row = Frame(Seconds) / 16.0;
+	TArray<FVector> P, Up;
+	TArray<FVector2D> Uv;
+	TArray<FColor> Tint;
+	TArray<FProcMeshTangent> Tan;
+	int32 Full = 0;
+	for (const int32 Count : Num)
+	{
+		Full = FMath::Max(Full, Count);
+	}
+	// Where most of the water has landed, the few parcels that flew past must not steer the ribbon.
+	const auto Thick = [&](int32 k) { return k < Steps && Num[k] >= FMath::Max(3.f, Full * 0.45f); };
+	int32 First = 0;
+	while (!bWasOn && First < Steps && !Thick(First))
+	{
+		++First;	// just shut off, the jet starts further out
+	}
+	int32 Last = First;
+	while (Thick(Last))
+	{
+		++Last;
+	}
+	// A smooth curve through the parcels: Start + A t + B t^2. Joining their noisy centers directly folds the ribbon when seen along the jet.
+	const FVector Start = bWasOn || First >= Steps ? LastNozzle : Sum[First] / Num[First];
+	const double Origin = bWasOn ? 0.0 : First + 0.5;
+	double T2 = 0.0, T3 = 0.0, T4 = 0.0;
+	FVector X1 = FVector::ZeroVector, X2 = FVector::ZeroVector;
+	for (int32 k = First; k < Last; ++k)
+	{
+		const double t = k + 0.5 - Origin;
+		const FVector X = Sum[k] / Num[k] - Start;
+		T2 += t * t;
+		T3 += t * t * t;
+		T4 += t * t * t * t;
+		X1 += X * t;
+		X2 += X * t * t;
+	}
+	const double Det = T2 * T4 - T3 * T3;
+	const bool bCurve = Last - First > 3 && Det > UE_KINDA_SMALL_NUMBER;
+	const FVector A = bCurve ? (X1 * T4 - X2 * T3) / Det : T2 > 0.0 ? X1 / T2 : LastDirection * JetSpeed * StepTime;
+	const FVector B = bCurve ? (X2 * T2 - X1 * T3) / Det : FVector::ZeroVector;
+	const float Length = Last - First;
+	float Run = First * JetSpeed * StepTime;
+	FVector Before = Start;
+	for (int32 i = 0; i <= Steps; ++i)
+	{
+		const double t = Length * i / Steps;
+		const FVector At = Start + A * t + B * t * t;
+		const FVector Way = (A + B * 2.0 * t).GetSafeNormal(UE_SMALL_NUMBER, LastDirection);
+		Run += FVector::Dist(At, Before);
+		Before = At;
+		const FVector ToEye = (Eye - At).GetSafeNormal();
+		const FVector Side = FVector::CrossProduct(ToEye, Way).GetSafeNormal();
+		// The film covers 3 m of flight. Further out its last meter is drawn out and widened.
+		const float Past = FMath::Max(0.f, Run - 210.f);
+		const float Half = 18.75f * FMath::Lerp(0.45f, 1.f, FMath::Clamp(Run / 110.f, 0.f, 1.f)) * (1.f + Past / 520.f);
+		const double U = Past > 0.f ? 0.70 + 0.29 * (1.0 - FMath::Exp(-Past / 330.0)) : Run / 300.0;
+		// It thins out toward the longest reach, and over its last step into the splash.
+		const float Show = Last > First ? FMath::Clamp((Steps - First - t) / 8.0, 0.0, 1.0) * FMath::Clamp(Length - t, 0.0, 1.0) : 0.f;
+		const FColor Color(0, 0, 0, uint8(255.f * Show));
+		for (const float s : { 1.f, -1.f })
+		{
+			P.Add(At + Side * Half * s);
+			Up.Add(ToEye);
+			Uv.Add(FVector2D(U, Row + (s > 0.f ? 0.002 : 0.0605)));
+			Tint.Add(Color);
+			Tan.Add(FProcMeshTangent(1, 0, 0));
+		}
+	}
+	UpdateMeshSection(1, P, Up, Uv, Tint, Tan);
+}
+
+/** The splash, from two films of one simulation: looking onto the skin and looking along it. The view decides how much of each shows. */
+void UWaterSpray::DrawHit(const FVector& Eye, float DeltaTime)
+{
+	HitShow = FMath::FInterpTo(HitShow, HitStrength > 0.15f ? 1.f : 0.f, DeltaTime, HitStrength > 0.15f ? 30.f : 14.f);
+	const FVector ToEye = (Eye - HitPoint).GetSafeNormal();
+	const float Onto = FMath::Clamp(FMath::Abs(ToEye | HitNormal), 0.f, 1.f);
+	const FVector Slide = FVector::VectorPlaneProject(HitWay, HitNormal).GetSafeNormal(UE_SMALL_NUMBER, FVector::VectorPlaneProject(FVector::ForwardVector, HitNormal).GetSafeNormal());
+	const FVector Across = FVector::CrossProduct(HitNormal, Slide);
+	const int32 Shot = Frame(GetWorld()->GetTimeSeconds() + 0.017f);
+	const FVector Middle = HitPoint + ToEye * 7.f;
+	const uint8 Dirt = uint8(FMath::Clamp(HitDirt * 0.35f, 0.f, 1.f) * 255.f);
+	TArray<FVector> P, Up;
+	TArray<FVector2D> Uv;
+	TArray<FColor> Tint;
+	TArray<FProcMeshTangent> Tan;
+	const auto Quad = [&](const FVector& Center, const FVector& Right, const FVector& Top, int32 Cell, float Alpha)
+	{
+		const FVector2D From((Cell & 7) / 8.0, (Cell >> 3) / 4.0);
+		for (const FVector2D& c : { FVector2D(0, 1), FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1) })
+		{
+			P.Add(Center + Right * (c.X * 2 - 1) + Top * (1 - c.Y * 2));
+			Up.Add(ToEye);
+			Uv.Add(From + FVector2D((0.004 + 0.992 * c.X) / 8.0, (0.004 + 0.992 * c.Y) / 4.0));
+			Tint.Add(FColor(Dirt, 0, 0, uint8(255.f * FMath::Clamp(Alpha * HitShow, 0.f, 1.f))));
+			Tan.Add(FProcMeshTangent(1, 0, 0));
+		}
+	};
+	Quad(Middle, Slide * 50.f, Across * 50.f, Shot, FMath::SmoothStep(0.15f, 0.8f, Onto));
+	// Along the skin: up is the normal as the eye sees it, right is the side the water runs off to.
+	FVector Right = FVector::CrossProduct(ToEye, HitNormal).GetSafeNormal(UE_SMALL_NUMBER, Across);
+	if ((Right | Slide) < 0.f)
+	{
+		Right = -Right;
+	}
+	const FVector Rise = FVector::VectorPlaneProject(HitNormal, ToEye);
+	Quad(Middle + Rise * 25.f, Right * 50.f, Rise * 50.f, 16 + Shot, FMath::SmoothStep(1.0f, 0.45f, Onto));
+	UpdateMeshSection(2, P, Up, Uv, Tint, Tan);
 }

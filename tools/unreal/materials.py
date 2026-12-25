@@ -411,6 +411,12 @@ return lerp(Clean.rgb, Dirty.rgb, dirt);
 """
 
 # ---------------------------------------------------------------- water in the air
+WATER = """
+float2 a = Texture2DSampleBias(Film, FilmSampler, UV, -0.7).rg;
+Opacity = saturate(a.x * Dense) * Alpha * saturate((Behind - Depth) / Soft);
+return lerp(Water.rgb, Brown.rgb, Data.r) * lerp(0.45, 1.15, a.y);
+"""
+
 SPRAY = """
 float2 a = Texture2DSampleBias(Sheet, SheetSampler, UV, -1.0).rg;
 // Drops taper to points: a fast drop leaves a thin streak, never a bar.
@@ -565,6 +571,10 @@ def main():
                                  Water=(0.88, 0.88, 0.86, 1.0), Brown=(0.34, 0.24, 0.13, 1.0), Light=0.0),
           {"Opacity": ("OPACITY", 1), "Glow": ("EMISSIVE_COLOR", 3)}, blend_mode=B.BLEND_TRANSLUCENT, two_sided=True,
           translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+    for part in ("Jet", "Hit"):
+        build(f"M_Water{part}", WATER, dict(UV=UV0, Data=VCOLOR, Alpha=[unreal.MaterialExpressionVertexColor, {"pin": "A"}], Film=tex(f"T_Water{part}"), Depth=unreal.MaterialExpressionPixelDepth, Behind=unreal.MaterialExpressionSceneDepth,
+                                            Water=(0.95, 0.95, 0.93, 1.0), Brown=(0.34, 0.24, 0.13, 1.0), Dense=1.0, Soft=5.0 if part == "Jet" else 14.0),
+              {"Opacity": ("OPACITY", 1)}, blend_mode=B.BLEND_TRANSLUCENT, two_sided=True, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
     build("M_Sky", SKY, dict(World=WORLD, Sky=("cube", "HDR_green_sanctuary"), Turn=0.0, Light=3400.0), {}, "EMISSIVE_COLOR", shading_model=S.MSM_UNLIT, two_sided=True)
     for plant in ("shrub_02", "fern_02", "grass_bermuda_01", "weed_plant_02"):
         build(f"M_{plant}", LEAF, dict(UV=UV0, World=WORLD, BC=tex(f"T_{plant}_BC"), N=tex(f"T_{plant}_N"), Tone=(6.4, 6.3, 4.9, 1.0)),

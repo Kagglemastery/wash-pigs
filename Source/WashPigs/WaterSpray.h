@@ -23,6 +23,7 @@ public:
 	/** Where the jet lands this frame, for sound. Zero strength when it does not. */
 	FVector HitPoint = FVector::ZeroVector;
 	float HitStrength = 0.f;
+	FVector HitNormal = FVector::UpVector;
 	bool bHitPig = false;
 	/** How muddy the spot under the jet is, 0 to 1, smoothed. */
 	float HitDirt = 0.f;
@@ -54,6 +55,10 @@ private:
 	/** Lumps of caked mud knocked off the coat. */
 	void Chip(const FHitResult& Hit, const FVector& Velocity, float Dirt);
 	void Add(const FParcel& P);
+	void DrawJet(const FVector& Eye);
+	void DrawHit(const FVector& Eye, float DeltaTime);
+	FVector HitWay = FVector::ForwardVector;
+	float HitShow = 0.f;
 	void Draw(const FVector& Eye);
 
 	TArray<FParcel> Parcels;
