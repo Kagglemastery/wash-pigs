@@ -144,7 +144,7 @@ void UWaterSpray::Splash(const FHitResult& Hit, const FVector& Velocity, float D
 		P.Cell = Random.RandRange(0, 3);
 		Add(P);
 	}
-	if (Random.FRand() < 0.16f)
+	if (Random.FRand() < 0.24f)
 	{
 		// The crown: a fan of streaks rooted at the impact. It shoots out and tears apart within a few frames.
 		FParcel P;
@@ -369,7 +369,8 @@ void UWaterSpray::Simulate(float DeltaTime, bool bOn, const FVector& Nozzle, con
 			const float Far = 60.f + 260.f * Random.FRand();
 			FParcel P;
 			P.Position = Eye + Ahead * Far + Right * Far * Random.FRandRange(-0.75f, 0.75f) + Up * Far * Random.FRandRange(-0.1f, 0.5f);
-			P.Velocity = FVector(Random.FRandRange(-90.f, 90.f), Random.FRandRange(-90.f, 90.f), Random.FRandRange(-160.f, 60.f));
+			// They all come from the same splash, so they fly outward from it and fall together.
+			P.Velocity = (P.Position - HitPoint).GetSafeNormal() * Random.FRandRange(60.f, 260.f) + Random.GetUnitVector() * 25.f - FVector(0, 0, Random.FRandRange(60.f, 220.f));
 			P.Age = 0.f;
 			P.Life = Random.FRandRange(0.3f, 0.7f);
 			P.Size = 3.f + 17.f * FMath::Square(Random.FRand());	// one sprite holds a dozen scattered drops
@@ -426,8 +427,8 @@ void UWaterSpray::Draw(const FVector& Eye)
 			{
 				Length = FMath::Max(Length, Width * 2.2f);
 				// Far out no single sprite may stand out, so the end of the jet is one fine cloud.
-				const float Out = FMath::Clamp((P.Age - 0.18f) * 3.f, 0.f, 1.f);
-				Alpha = FMath::Min(Alpha, FMath::Lerp(1.f, 0.20f, Out)) * FMath::Lerp(1.f, 0.6f, Out) * FMath::Lerp(1.f, P.Spin, FMath::Clamp(0.3f + P.Age * 40.f, 0.f, 1.f) * FMath::Clamp(1.2f - P.Age * 2.6f, 0.15f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
+				const float Out = FMath::Clamp((P.Age - 0.09f) * 5.f, 0.f, 1.f);
+				Alpha = FMath::Min(Alpha, FMath::Lerp(1.f, 0.27f, Out)) * FMath::Lerp(1.f, P.Spin, FMath::Clamp(0.3f + P.Age * 40.f, 0.f, 1.f) * FMath::Clamp(1.2f - P.Age * 2.6f, 0.15f, 1.f)) * FMath::Pow(FMath::Min(1.f, 2.4f / P.Size), 0.95f);
 			}
 		}
 		else if (P.Kind == Burst)

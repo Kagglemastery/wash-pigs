@@ -150,7 +150,7 @@ def outside():
         scatter(f"SM_fern_02_{k}", "M_fern_02", 12, 190, 1300, 1.8, 3.2, 3, True)
     for k in "abcde":
         scatter(f"SM_weed_plant_02_{k}", "M_weed_plant_02", 40, 170, 1250, 3.0, 5.5, 2, True)
-    scatter("SM_GrassPatch", "M_grass_bermuda_01", 1100, 10, 1700, 1.0, 1.9)
+    scatter("SM_GrassPatch", "M_grass_bermuda_01", 520, 10, 1700, 0.8, 1.6)
 
 
 def light():

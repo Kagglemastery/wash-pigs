@@ -172,6 +172,9 @@ void AWashPlayer::Tick(float DeltaTime)
 	Shake.Pitch = 1.5f * Noise(0.62f, 3.1f) + (1.35f + 0.5f * Kick) * Noise(3.7f, 9.4f) + (0.20f + 0.16f * Kick) * Noise(9.f, 1.7f) + 0.55f * Walk * FMath::Sin(Stride * UE_TWO_PI * 2.f);
 	Shake.Yaw = 1.6f * Noise(0.53f, 17.3f) + (1.3f + 0.5f * Kick) * Noise(3.2f, 23.9f) + (0.20f + 0.16f * Kick) * Noise(8.3f, 5.2f) + 0.45f * Walk * FMath::Sin(Stride * UE_TWO_PI);
 	Shake.Roll = 1.8f + Lean + 4.2f * Noise(0.41f, 31.7f) + 2.2f * Noise(2.6f, 37.7f) + 0.6f * Walk * FMath::Sin(Stride * UE_TWO_PI + 0.6f);
+	// Now and then the grip shifts: long calm stretches, then a short jerk.
+	Shake.Pitch += 9.f * FMath::Cube(Noise(1.9f, 101.f));
+	Shake.Yaw += 11.f * FMath::Cube(Noise(1.7f, 107.f));
 	const FQuat Look = FQuat(View) * FQuat(Shake);
 	FVector Eye = bScripted ? ScriptEye : Feet + FVector(0, 0, EyeHeight);
 	Eye += Look.RotateVector(FVector(1.2f * Noise(0.6f, 41.f), 1.8f * Noise(0.5f, 47.f), 1.5f * Noise(0.7f, 53.f)));

@@ -164,7 +164,7 @@ float wet = saturate(Wet + w.g * 0.5);
 float3 film = lerp(MudDark.rgb, MudTone.rgb, saturate(0.60 + 0.30 * (spots - 0.5) + 0.35 * (region - 0.5)));
 film *= lerp(1.0, 0.80, saturate(w.g)) * lerp(0.86, 1.12, m.g);
 float hairs = STEP(hair, 0.2, 0.8);
-float3 mud = film * lerp(1.0, lerp(0.22, 1.60, pelt.r), lerp(0.55, 1.0, STEP(spots, 0.25, 0.70))) * lerp(0.80, 1.12, pelt.g) * lerp(0.9, 1.08, comb.g);
+float3 mud = film * lerp(1.0, lerp(0.10, 1.80, pow(pelt.r, 1.15)), lerp(0.60, 1.0, STEP(spots, 0.25, 0.70))) * lerp(0.80, 1.12, pelt.g) * lerp(0.9, 1.08, comb.g);
 // Pigs differ: some are pinker, some yellower.
 float3 skin = bc * lerp(float3(1.0, 1.0, 1.0), Tint > 0 ? float3(1.03, 1.02, 0.86) : float3(1.0, 0.94, 1.02), abs(Tint)) * SkinTone.rgb;
 // Clean pigs still carry brown on the legs and belly, old scratches and yellowish patches.
@@ -205,7 +205,7 @@ float3 washed = skin * lerp(0.45, 1.05, Hair.x) + float3(0.008, 0.007, 0.006) * 
 c = lerp(c, lerp(washed, muddy, STEP(hold, 0.15, 0.75)), strand);
 n *= 1 - strand;
 Normal = normalize(float3(n, 1));
-float rs = max(0.36, 0.80 * orm.g * (1 - 0.55 * wet) * lerp(0.90, 1.15, hairs) * lerp(0.9, 1.1, spots));
+float rs = max(0.29, 0.80 * orm.g * (1 - 0.55 * wet) * lerp(0.90, 1.15, hairs) * lerp(0.9, 1.1, spots));
 float rm = lerp(0.78, 0.42, wet * wet) * RAMP(m.g, 0, 1, 1.1, 0.85);
 Rough = lerp(rs, rm, cover);
 Scatter = saturate((1 - cover) * SkinScatter);
@@ -562,15 +562,15 @@ def main():
                                              ("M_ClampSteel", (0.48, 0.47, 0.45), (0.13, 0.070, 0.038), 0.36, 0.95)):
         build(name, HOSE, dict(UV=UV0, Noise=noise, Clean=(*clean, 1.0), Dirty=(*dirty, 1.0), RoughBase=rough, MetalBase=metal), mr, **solid)
     build("M_Spray", SPRAY, dict(UV=UV0, Data=VCOLOR, Alpha=[unreal.MaterialExpressionVertexColor, {"pin": "A"}], Sheet=tex("T_Spray"), Depth=unreal.MaterialExpressionPixelDepth, Behind=unreal.MaterialExpressionSceneDepth,
-                                 Water=(0.67, 0.665, 0.64, 1.0), Brown=(0.34, 0.24, 0.13, 1.0), Light=0.0),
+                                 Water=(0.88, 0.88, 0.86, 1.0), Brown=(0.34, 0.24, 0.13, 1.0), Light=0.0),
           {"Opacity": ("OPACITY", 1), "Glow": ("EMISSIVE_COLOR", 3)}, blend_mode=B.BLEND_TRANSLUCENT, two_sided=True,
           translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
     build("M_Sky", SKY, dict(World=WORLD, Sky=("cube", "HDR_green_sanctuary"), Turn=0.0, Light=3400.0), {}, "EMISSIVE_COLOR", shading_model=S.MSM_UNLIT, two_sided=True)
     for plant in ("shrub_02", "fern_02", "grass_bermuda_01", "weed_plant_02"):
-        build(f"M_{plant}", LEAF, dict(UV=UV0, World=WORLD, BC=tex(f"T_{plant}_BC"), N=tex(f"T_{plant}_N"), Tone=(5.6, 4.7, 3.4, 1.0)),
+        build(f"M_{plant}", LEAF, dict(UV=UV0, World=WORLD, BC=tex(f"T_{plant}_BC"), N=tex(f"T_{plant}_N"), Tone=(6.4, 6.3, 4.9, 1.0)),
               {**std, "Mask": ("OPACITY_MASK", 1), "Through": ("SUBSURFACE_COLOR", 3)}, blend_mode=B.BLEND_MASKED, shading_model=S.MSM_TWO_SIDED_FOLIAGE, two_sided=True,
               used_with_instanced_static_meshes=True, **solid)
-    build("M_Bank", DRY, dict(UV=UV0, BC=tex("T_brown_mud_02_Diffuse"), ARM=tex("T_brown_mud_02_arm"), N=tex("T_brown_mud_02_nor_gl"), Tone=(2.0, 1.55, 1.08, 1.0)), std, **solid)
+    build("M_Bank", DRY, dict(UV=UV0, BC=tex("T_brown_mud_02_Diffuse"), ARM=tex("T_brown_mud_02_arm"), N=tex("T_brown_mud_02_nor_gl"), Tone=(3.4, 2.35, 1.55, 1.0)), std, **solid)
     build("M_Sack", DRY, dict(UV=UV0, BC=tex("T_concrete_wall_006_Diffuse"), ARM=tex("T_concrete_wall_006_arm"), N=tex("T_concrete_wall_006_nor_gl"), Tone=(2.3, 2.15, 1.95, 1.0)), std, two_sided=True, **solid)
     build("M_Ground", GROUND, dict(World=WORLD, Noise=noise, BC=tex("T_grass_ground_Diffuse"), BC2=tex("T_brown_mud_03_Diffuse"), Tone=(0.95, 0.76, 0.56, 1.0)), {"Rough": ("ROUGHNESS", 1)}, **solid)
     if FILTER in "M_Phone":
