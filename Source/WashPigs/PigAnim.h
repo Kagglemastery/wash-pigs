@@ -6,7 +6,7 @@
 
 class UAnimSequence;
 
-enum class EPigClip : uint8 { Idle, Walk, Sniff, Shake, Num };
+enum class EPigClip : uint8 { Idle, Walk, Sniff, Num };
 
 /** A mass on a damped spring, driven by forces. */
 struct FPigSpring
@@ -31,15 +31,15 @@ struct FPigSpring
 /** What the pig's body should do this frame. Angles in degrees. */
 struct FPigPose
 {
-	TStaticArray<float, 4> Time{ InPlace, 0.f };
-	TStaticArray<float, 4> Weight{ InPlace, 0.f };
+	TStaticArray<float, int32(EPigClip::Num)> Time{ InPlace, 0.f };
+	TStaticArray<float, int32(EPigClip::Num)> Weight{ InPlace, 0.f };
 	float HeadYaw = 0.f;
 	float HeadPitch = 0.f;
+	float HeadRoll = 0.f;	// shaking off water
 	float SpineYaw = 0.f;
 	float LeftEar = 0.f;
 	float RightEar = 0.f;
 	float Tail = 0.f;
-	float Hunch = 0.f;
 	float Roll = 0.f;		// body leaning over its feet
 	float BellySway = 0.f;	// spine twisting behind the shoulders
 	float LeftEarSide = 0.f, RightEarSide = 0.f;

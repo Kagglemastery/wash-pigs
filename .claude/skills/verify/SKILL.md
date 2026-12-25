@@ -28,6 +28,8 @@ Spawn a new `general-purpose` subagent every round. Never use a fork or continue
 
 Do not tell it what changed, earlier scores, or the score you hope for.
 
+**Is it better than the last commit?** Critics differ in strictness, so scores from two rounds cannot be compared. Before a commit, film the last committed build and the new one with the same shots. Put them beside the refs in folders named P and Q in random order, keep the key outside those folders, and let one new Critic score both in half points without saying which is newer. Commit only if the new build wins overall and no axis drops. Otherwise fix what lost and vote again with a new Critic. Report every round, not only the winning one.
+
 ## 4. Fix and loop
 - Fix the lowest axis first, by cause and not symptom. Then go back to step 1 with the same views.
 - Done when one round scores 9+ on every axis. "Not scorable" is not a pass: capture better evidence.

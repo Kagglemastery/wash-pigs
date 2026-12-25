@@ -165,6 +165,8 @@ float hold = cover;
 float wet = saturate(Wet + w.g * 0.5);
 // Dried silt: khaki, paler on the high spots, darker where it is thick and wet.
 float3 film = lerp(MudDark.rgb, MudTone.rgb, saturate(0.60 + 0.30 * (spots - 0.5) + 0.35 * (region - 0.5)));
+// Every pig has lain in its own dirt: from red-brown to olive, drifting a little over the body.
+film *= lerp(float3(1.16, 0.94, 0.80), float3(0.98, 1.00, 0.90), saturate(frac(Seed * 0.618) + (region - 0.5) * 0.6));
 film *= lerp(1.0, 0.62, saturate(w.g + w.b * 2)) * lerp(0.86, 1.12, m.g);
 float hairs = STEP(hair, 0.2, 0.8);
 float3 mud = film * lerp(1.0, lerp(0.10, 1.80, pow(pelt.r, 1.15)), lerp(0.60, 1.0, STEP(spots, 0.25, 0.70))) * lerp(0.80, 1.12, pelt.g) * lerp(0.9, 1.08, comb.g);
@@ -182,9 +184,11 @@ float rim = tan_ * (1 - STEP(w.r, 0.5, 2.4)) * 0.70;
 float stain = saturate(max(low, old) * lerp(0.6, 1.2, dots) + nick + rim);
 // Living skin: flushed and pale areas, tiny dark pores and flecks that never wash off.
 float flush = Texture2DSample(Noise, NoiseSampler, q * 0.013 + Seed * 0.41).r * 0.6 + Texture2DSample(Noise, NoiseSampler, q * 0.05 + Seed * 0.17).g * 0.4;
-skin *= lerp(float3(1.06, 1.07, 1.04), float3(0.98, 0.91, 0.91), STEP(flush, 0.30, 0.85));
+skin *= lerp(float3(1.05, 1.09, 1.05), float3(0.98, 0.90, 0.90), STEP(flush, 0.30, 0.85));
 float pore = Texture2DSample(Noise, NoiseSampler, q * 0.11).b;
-skin *= lerp(0.76, 1.08, pore) * lerp(0.90, 1.05, pelt.r);
+// Wet hair lies combed over the skin in fine dark strokes, denser on the back than on the flank.
+float strokes = lerp(pelt.r, comb.g, 0.35);
+skin *= lerp(0.76, 1.08, pore) * lerp(lerp(0.90, 0.78, high), 1.06, STEP(strokes, 0.10, 0.75));
 stain = saturate(stain + STEP(Texture2DSample(Noise, NoiseSampler, q * 0.036 + Seed * 0.77).b + (region - 0.5) * 0.12, 0.965, 1.01) * 0.75);
 float3 stained = lerp(skin, lerp(skin, float3(0.235, 0.130, 0.066), 0.78), stain);
 stained = lerp(stained, film * float3(0.56, 0.42, 0.29), silt * 0.85);
@@ -223,10 +227,10 @@ float3 p = Texture2DSampleLevel(Pos, PosSampler, UV, 0).rgb;
 p = lerp({LO}, {HI}, float3(p.x, 1 - p.y, p.z));
 // Loose flesh: belly, hams and jowls move most, the back, legs and feet hardly.
 float loose = STEP(p.z, 14, 30) * (1 - STEP(p.z, 38, 62));
-// The jet presses a dent into the skin, with ripples running out from it.
+// The jet presses a dent into the skin, a good hand wide and 12 mm deep. Nothing runs out from it.
 float far = length(p - DentAt.xyz);
-float ripple = -0.9 * exp(-far * far / 40.0) + 0.38 * sin(far * 0.75 - Time * 34.0) * exp(-far / 9.0);
-return Flesh.xyz * loose + VN * ripple * DentAt.w * STEP(p.z, 4, 14);
+float dent = -1.2 * exp(-far * far / 20.0);
+return Flesh.xyz * loose + VN * dent * DentAt.w * STEP(p.z, 4, 14);
 """
 
 # Sixteen strokes a draw. A0 to A15: rest-space place and radius. S0 to S15: mud taken off, wetness, brown water.
@@ -496,6 +500,8 @@ float spots = smoothstep(0.90, 1.0, Texture2DSample(Noise, NoiseSampler, q * flo
 c += GLOW(uv) * (1 + Dirt * (smear * 2.2 + spots * 1.5));
 c *= gain * (1 - Vignette * r2 * r2);
 c *= White.rgb;
+float light = max(dot(c, luma), 1e-6);
+float3 hue = c / light;
 
 // AgX: inset, log curve with a long shoulder, outset. Bright light runs out to white instead of to a pure color.
 float3 a = float3(dot(c, float3(0.842479062253094, 0.0784335999999992, 0.0792237451477643)),
@@ -512,6 +518,10 @@ c = float3(dot(a, float3(1.19687900512017, -0.0980208811401368, -0.0990297440797
            dot(a, float3(-0.0528968517574562, 1.15190312990417, -0.0989611768448433)),
            dot(a, float3(-0.0529716355144438, -0.0980434501171241, 1.15107367264116)));
 c = lerp(Black, 1, saturate(c));
+// That curve bleaches lit skin to chalk. Mostly use the same tones with the color of the light kept as it was.
+float l = saturate((log2(light) + 12.47393) / 16.5), l2 = l * l, l4 = l2 * l2;
+float tone = lerp(Black, 1, saturate(pow(max(15.5 * l4 * l2 - 40.14 * l4 * l + 31.96 * l4 - 6.868 * l2 * l + 0.4298 * l2 + 0.1191 * l - 0.00232, 0), Contrast)));
+c = lerp(c, pow(saturate(hue * pow(tone, 2.2)), 1 / 2.2), KeepHue);
 
 // Sensor noise, strongest in the dark, smoothed into small blotches by the denoiser.
 float2 px = UV * size / 1.6;
@@ -536,6 +546,8 @@ Mask = t.a;
 Rough = 0.55;
 float v = frac(dot(World, float3(0.0013, 0.0017, 0.0007)));
 float3 c = t.rgb * Tone.rgb * lerp(0.8, 1.25, v);
+// In the haze outside, a phone records leaves as a dull green.
+c = lerp(dot(c, float3(0.2126, 0.7152, 0.0722)), c, 0.62);
 Through = c * float3(1.1, 1.2, 0.5);
 Normal = normalize(float3(Texture2DSample(N, NSampler, UV).xy * 2 - 1, 1));
 return c;
@@ -571,9 +583,9 @@ def main():
     std = {"Rough": ("ROUGHNESS", 1), "Normal": ("NORMAL", 3)}
     build("M_Pig", PIG, dict(UV=UV0, VN=NORMAL, Hair=UV1, BC=tex("T_Pig_BC"), Mud=tex("T_Pig_Mud"), ORM=tex("T_Pig_ORM"), N=tex("T_Pig_N"), Pos=tex("T_Pig_Pos"), Wash=("texparam", "T_Black"),
                              Coat=tex("T_Coat"), Coat2=tex("T_Pelt"), Noise=noise, StartWash=0.0, Need=0.20, GrainNeed=2.9, Clumps=0.0, Baked=5.0, Patchiness=0.3, Seed=0.0, Tint=0.0, Wet=0.80, NormalStrength=2.6, SkinScatter=0.42,
-                             MudTone=(0.140, 0.092, 0.045, 1.0), MudDark=(0.086, 0.056, 0.027, 1.0), SkinTone=(0.49, 0.445, 0.470, 1.0)),
+                             MudTone=(0.077, 0.051, 0.025, 1.0), MudDark=(0.047, 0.031, 0.015, 1.0), SkinTone=(0.385, 0.358, 0.392, 1.0)),
           {**std, "Scatter": ("OPACITY", 1), "Spec": ("SPECULAR", 1), "AO": ("AMBIENT_OCCLUSION", 1)},
-          profile=profile() if FILTER in "M_Pig" else None, shift=(PIG_SHIFT, dict(UV=UV0, Pos=tex("T_Pig_Pos"), VN=NORMAL, Time=TIME, Flesh=(0.0, 0.0, 0.0, 0.0), DentAt=(0.0, 0.0, -1000.0, 0.0))), shading_model=S.MSM_SUBSURFACE_PROFILE, used_with_skeletal_mesh=True)
+          profile=profile() if FILTER in "M_Pig" else None, shift=(PIG_SHIFT, dict(UV=UV0, Pos=tex("T_Pig_Pos"), VN=NORMAL, Flesh=(0.0, 0.0, 0.0, 0.0), DentAt=(0.0, 0.0, -1000.0, 0.0))), shading_model=S.MSM_SUBSURFACE_PROFILE, used_with_skeletal_mesh=True)
     add = dict(shading_model=S.MSM_UNLIT, blend_mode=B.BLEND_ADDITIVE)
     strokes = {k: v for i in range(16) for k, v in ((f"A{i}", (0.0, 0.0, -10000.0, 1.0)), (f"S{i}", (0.0, 0.0, 0.0, 0.0)))}
     # Drawn ten times a second: skin dries in a few seconds and brown water drains away.
@@ -583,11 +595,11 @@ def main():
     build("M_Floor", FLOOR, dict(UV=UV0, Depth=unreal.MaterialExpressionPixelDepth, UVU=UV1, World=WORLD, VN=NORMAL, Time=TIME, Bank=[unreal.MaterialExpressionVertexColor, {"pin": "R"}],
                                  BC=tex("T_brushed_concrete_Diffuse"), ARM=tex("T_brushed_concrete_arm"), N=tex("T_brushed_concrete_nor_gl"),
                                  MudBC=tex("T_brown_mud_03_Diffuse"), MudN=tex("T_brown_mud_03_nor_gl"), Noise=noise, Ripple=ripple, Wash=("texparam", "T_Black"),
-                                 StartWash=0.38, Ripples=0.80, Uneven=0.16, Dry=0.0, SludgeThin=(0.0085, 0.0078, 0.0066, 1.0), SludgeThick=(0.0165, 0.0145, 0.0112, 1.0), SludgeDeep=(0.105, 0.080, 0.049, 1.0)),
+                                 StartWash=0.38, Ripples=0.80, Uneven=0.16, Dry=0.0, SludgeThin=(0.0085, 0.0078, 0.0066, 1.0), SludgeThick=(0.0165, 0.0145, 0.0112, 1.0), SludgeDeep=(0.053, 0.040, 0.0245, 1.0)),
           {**std, "Spec": ("SPECULAR", 1)}, tangent_space_normal=False, used_with_nanite=True)
     solid = dict(used_with_nanite=True)
     build("M_Wall", WALL, dict(UV=UV0, World=WORLD, VN=NORMAL, BC=tex("T_concrete_wall_006_Diffuse"), ARM=tex("T_concrete_wall_006_arm"), N=tex("T_concrete_wall_006_nor_gl"),
-                               MudBC=tex("T_brown_mud_02_Diffuse"), MudN=tex("T_brown_mud_02_nor_gl"), Noise=noise, WallDry=(0.105, 0.066, 0.022, 1.0), WallDamp=(0.052, 0.0325, 0.0105, 1.0)), std, **solid)
+                               MudBC=tex("T_brown_mud_02_Diffuse"), MudN=tex("T_brown_mud_02_nor_gl"), Noise=noise, WallDry=(0.066, 0.0385, 0.0110, 1.0), WallDamp=(0.032, 0.0185, 0.0052, 1.0)), std, **solid)
     build("M_Column", DRY, dict(UV=UV0, BC=tex("T_concrete_wall_007_Diffuse"), ARM=tex("T_concrete_wall_007_arm"), N=tex("T_concrete_wall_007_nor_gl"),
                                 Tone=(0.27, 0.215, 0.165, 1.0)), std, **solid)
     mr = {"Rough": ("ROUGHNESS", 1), "Metal": ("METALLIC", 1)}
@@ -618,7 +630,7 @@ def main():
     if FILTER in "M_Phone":
         shot = lambda i: [unreal.MaterialExpressionSceneTexture, {"scene_texture_id": getattr(unreal.SceneTextureId, f"PPI_POST_PROCESS_INPUT{i}"), "pin": "Color"}]
         build("M_Phone", PHONE, dict(UV=UV0, Shot0=shot(0), Shot1=shot(1), Eye=unreal.MaterialExpressionEyeAdaptation, Noise=noise, Grains=tex("T_Grain"),
-                                     Barrel=0.035, Fringe=0.9, Sharpen=0.35, Dirt=1.0, Vignette=0.30, White=(1.030, 1.0, 0.950, 1.0), Contrast=1.86, Saturation=1.22, Black=0.030, Grain=0.05),
+                                     Barrel=0.035, Fringe=0.9, Sharpen=0.35, Dirt=1.0, Vignette=0.30, White=(1.030, 1.0, 0.950, 1.0), Contrast=1.86, Saturation=1.22, KeepHue=0.45, Black=0.030, Grain=0.05),
               {}, "EMISSIVE_COLOR", material_domain=D.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER)
     print("FAILED", FAILED)
 

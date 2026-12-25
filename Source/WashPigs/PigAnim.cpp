@@ -87,11 +87,14 @@ namespace
 			Turn(Output, "spine_01", Z, -0.45f * Pose.SpineYaw);
 			Turn(Output, "spine_02", Z, 0.30f * Pose.SpineYaw);
 			Turn(Output, "spine_03", Z, 0.40f * Pose.SpineYaw);
-			Turn(Output, "spine_02", X, 0.6f * Pose.Hunch);
 			Turn(Output, "neck_01", Z, 0.5f * Pose.HeadYaw + 0.35f * Pose.SpineYaw);
 			Turn(Output, "head", Z, 0.5f * Pose.HeadYaw);
-			Turn(Output, "neck_01", X, 0.5f * Pose.HeadPitch - Pose.Hunch);
+			Turn(Output, "neck_01", X, 0.5f * Pose.HeadPitch);
 			Turn(Output, "head", X, 0.5f * Pose.HeadPitch);
+			// A shake is in the head. The neck takes up the twist and the shoulders hardly move.
+			Turn(Output, "head", Y, 0.7f * Pose.HeadRoll);
+			Turn(Output, "neck_01", Y, 0.25f * Pose.HeadRoll);
+			Turn(Output, "spine_03", Y, 0.05f * Pose.HeadRoll);
 			// The trunk leans over planted feet: the hips roll and the legs roll back.
 			Turn(Output, "spine_01", Y, 0.6f * Pose.Roll);
 			Turn(Output, "spine_02", Y, 0.4f * Pose.Roll + 0.5f * Pose.BellySway);

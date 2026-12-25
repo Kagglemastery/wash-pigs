@@ -71,7 +71,7 @@ void APig::BeginPlay()
 	Mesh->SetAnimInstanceClass(UPigAnim::StaticClass());
 	if (UPigAnim* Anim = Cast<UPigAnim>(Mesh->GetAnimInstance()))
 	{
-		for (const TCHAR* Name : { TEXT("Idle"), TEXT("Walk"), TEXT("Sniff"), TEXT("Shake") })
+		for (const TCHAR* Name : { TEXT("Idle"), TEXT("Walk"), TEXT("Sniff") })
 		{
 			Anim->Clips.Add(Load<UAnimSequence>(*FString::Printf(TEXT("/Game/Pig/A_Pig_%s"), Name)));
 		}
@@ -118,12 +118,12 @@ void APig::Enter(EPigClip Next, float Seconds)
 void APig::PickNext()
 {
 	const float Roll = Random.FRand();
-	if (bWanders && !bHold && Roll < 0.62f)
+	if (bWanders && !bHold && Roll < 0.35f)
 	{
 		Goal = FVector2D(Random.FRandRange(Bounds.Min.X, Bounds.Max.X), Random.FRandRange(Bounds.Min.Y, Bounds.Max.Y));
 		Enter(EPigClip::Walk, Random.FRandRange(2.f, 6.f));
 	}
-	else if (Roll < 0.60f)
+	else if (Roll < 0.65f)
 	{
 		Enter(EPigClip::Sniff, 5.f);
 	}
@@ -197,7 +197,7 @@ bool APig::Move(float DeltaTime)
 	Wall(Bounds.Max.Y - Ahead.Y, FVector2D(0, -1));
 
 	const float Error = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, FMath::RadiansToDegrees(FMath::Atan2(Want.Y, Want.X)));
-	const float Top = WalkSpeed * Size * (1.f + 0.5f * Annoyance);
+	const float Top = WalkSpeed * Size;
 	Speed = FMath::FInterpTo(Speed, Top * Room, DeltaTime, 3.f);
 	TurnRate = FMath::FInterpTo(TurnRate, FMath::Clamp(Error * 1.5f, -42.f, 42.f) * (0.25f + 0.75f * Speed / Top), DeltaTime, 4.f);
 	SetActorRotation(FRotator(0, GetActorRotation().Yaw + TurnRate * DeltaTime, 0));
@@ -252,7 +252,7 @@ void APig::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	StateLeft -= DeltaTime;
 	SinceWater += DeltaTime;
-	Annoyance = FMath::Max(0.f, Annoyance - DeltaTime * (SinceWater > 1.f ? 0.25f : 0.f));
+	SinceHead += DeltaTime;
 
 	if (State == EPigClip::Walk)
 	{
@@ -269,29 +269,13 @@ void APig::Tick(float DeltaTime)
 		{
 			SetActorLocation(GetActorLocation() + GetActorForwardVector() * Speed * DeltaTime);
 		}
-		if (Annoyance >= 1.f && bWanders && !bHold)
-		{
-			// Had enough: walk off, away from the player.
-			const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-			const FVector2D Away = Player ? FVector2D(GetActorLocation() - Player->GetActorLocation()).GetSafeNormal() : FVector2D(GetActorForwardVector());
-			Goal = FVector2D(GetActorLocation()) + Away.GetRotated(Random.FRandRange(-70.f, 70.f)) * 260.f;
-			Goal.X = FMath::Clamp(Goal.X, Bounds.Min.X + 40, Bounds.Max.X - 40);
-			Goal.Y = FMath::Clamp(Goal.Y, Bounds.Min.Y + 40, Bounds.Max.Y - 40);
-			Annoyance = 0.6f;
-			Enter(EPigClip::Walk, 5.f);
-		}
-		else if (Soaked > 1.5f && SinceWater > 1.4f)
-		{
-			Soaked = 0.f;
-			Enter(EPigClip::Shake, 1.6f);
-		}
-		else if (StateLeft < 0.f)
+		if (StateLeft < 0.f)
 		{
 			PickNext();
 		}
 	}
 
-	for (int32 i = 0; i < 4; ++i)
+	for (int32 i = 0; i < int32(EPigClip::Num); ++i)
 	{
 		const bool bStep = State == EPigClip::Idle && Push.Size() > 9.f;	// takes small steps when shoved
 		const bool bOn = i == int32(bStep ? EPigClip::Walk : State);
@@ -302,7 +286,7 @@ void APig::Tick(float DeltaTime)
 			Rate = FMath::Max((Speed + Push.Size()) / (WalkSpeed * Size), 0.15f);
 		}
 		Pose.Time[i] += DeltaTime * (i == int32(EPigClip::Idle) ? 1.6f : Rate);
-		static const float Lengths[] = { 6.f, 32.f / 30.f, 5.f, 1.6f };
+		static const float Lengths[] = { 6.f, 32.f / 30.f, 5.f };
 		if (i == int32(EPigClip::Idle) || i == int32(EPigClip::Walk))
 		{
 			Pose.Time[i] = FMath::Fmod(Pose.Time[i], Lengths[i]);
@@ -310,14 +294,6 @@ void APig::Tick(float DeltaTime)
 		else
 		{
 			Pose.Time[i] = FMath::Min(Pose.Time[i], Lengths[i] - 0.001f);
-		}
-	}
-
-	if (State == EPigClip::Shake && StateLeft > 0.3f && StateLeft < 1.4f)
-	{
-		if (AWashPlayer* Player = Cast<AWashPlayer>(UGameplayStatics::GetPlayerPawn(this, 0)))
-		{
-			Player->Water->Shed(GetActorLocation() + FVector(0, 0, 48.f * Size), FVector(60, 60, 26) * Size, DeltaTime * 22.f);
 		}
 	}
 
@@ -334,7 +310,7 @@ void APig::Tick(float DeltaTime)
 		}
 	}
 
-	// Look around, or flinch from the water.
+	// Look around.
 	LookLeft -= DeltaTime;
 	if (LookLeft < 0.f)
 	{
@@ -342,8 +318,25 @@ void APig::Tick(float DeltaTime)
 		LookYaw = Random.FRandRange(-34.f, 34.f);
 		LookPitch = Random.FRandRange(-10.f, 14.f);
 	}
-	const float Wetting = FMath::Clamp(1.f - SinceWater / 0.5f, 0.f, 1.f);
-	const float Free = State == EPigClip::Sniff || State == EPigClip::Shake ? 0.25f : 1.f;
+	// Only water on the head bothers a pig. The body is washed without it taking notice.
+	const float HeadWet = FMath::Clamp(1.f - SinceHead / 0.3f, 0.f, 1.f);
+	const float Free = State == EPigClip::Sniff ? 0.25f : 1.f;
+	ReactRest -= DeltaTime;
+	ReactWait -= DeltaTime;
+	const bool bReact = ReactHold > 0.f && ReactWait < 0.f;
+	if (bReact)
+	{
+		ReactHold -= DeltaTime;
+		if (ReactHold <= 0.f && Random.FRand() < 0.45f)
+		{
+			// Nearly half the time the head stays where it went.
+			LookYaw = 0.6f * ReactYaw;
+			LookPitch = 0.4f * ReactPitch;
+			LookLeft = Random.FRandRange(1.f, 2.f);
+		}
+	}
+	ShakeHead(DeltaTime);
+	const float Shaking = ShakeTime > 0.f && ShakeTime < ShakeLength ? FMath::Min(1.f, ShakeTime / 0.1f) : 0.f;
 	Contact(DeltaTime);
 
 	// How the ground carries the body this frame, in the pig's own axes: what every loose part lags behind.
@@ -355,41 +348,49 @@ void APig::Tick(float DeltaTime)
 	const float Forward = Pull | Ahead, Side = (Pull | Right) + TurnRate * Speed * 0.0175f;
 	const float Stride = Pose.Weight[int32(EPigClip::Walk)] * Speed / (WalkSpeed * Size);
 	const float Beat = 2.f * UE_PI * Pose.Time[int32(EPigClip::Walk)] / (32.f / 30.f);
-	const float ShakeOn = State == EPigClip::Shake && StateLeft > 0.25f && StateLeft < 1.4f ? 1.f : 0.f;
 	const float Clock = GetWorld()->GetTimeSeconds();
-	const float Tremble = ShakeOn * FMath::Sin(Clock * 2.f * UE_PI * 6.5f);
+	const float Tremble = Pose.HeadRoll / 45.f;
 
-	// Muscles move the head quickly and stop it softly. Water in the face makes it jerk.
-	Pose.HeadYaw = HeadYawS.Step(FMath::Lerp(LookYaw * Free, WaterYaw, Wetting) + Tremble * 16.f, 1.3f + 1.2f * Wetting + 6.f * ShakeOn, 0.72f, DeltaTime);
-	Pose.HeadPitch = HeadPitchS.Step(FMath::Lerp(LookPitch * Free, -14.f, Wetting) + Stride * 2.5f * FMath::Sin(2.f * Beat), 1.4f, 0.65f, DeltaTime);
-	Pose.Hunch = HunchS.Step(Wetting * 4.f, 1.8f, 0.6f, DeltaTime);
+	// Muscles move the head quickly and stop it softly.
+	Pose.HeadYaw = HeadYawS.Step(bReact ? ReactYaw : LookYaw * Free, bReact ? 2.4f : 1.3f, 0.76f, DeltaTime);
+	Pose.HeadPitch = HeadPitchS.Step((bReact ? ReactPitch : LookPitch * Free) + 20.f * Shaking + Stride * 2.5f * FMath::Sin(2.f * Beat), bReact || Shaking > 0.f ? 2.4f : 1.3f, 0.76f, DeltaTime);
 	Pose.SpineYaw = SpineS.Step(TurnRate * 0.55f + Stride * 2.f * FMath::Sin(Beat), 1.1f, 0.8f, DeltaTime);
 	// The trunk sways over its feet as weight moves from side to side.
 	const float Shift = 1.1f * FMath::PerlinNoise1D(Clock * 0.35f + Random.GetInitialSeed() % 97);
-	Pose.Roll = RollS.Step(Shift - Side * 0.02f + Stride * 1.6f * FMath::Sin(Beat) + Tremble * 7.f, 1.6f + 5.f * ShakeOn, 0.35f, DeltaTime);
-	Pose.BellySway = SwayS.Step(-Pose.Roll * 0.5f - Side * 0.012f - Tremble * 8.f, 2.6f + 4.f * ShakeOn, 0.18f, DeltaTime);
+	Pose.Roll = RollS.Step(Shift - Side * 0.02f + Stride * 1.6f * FMath::Sin(Beat), 1.6f, 0.6f, DeltaTime);
+	Pose.BellySway = SwayS.Step(-Pose.Roll * 0.5f - Side * 0.012f, 2.6f, 0.5f, DeltaTime);
 
-	EarTimer -= DeltaTime * (1.f + 3.f * Wetting);
+	EarTimer -= DeltaTime * (State == EPigClip::Sniff ? 0.2f : 1.f + 0.6f * HeadWet);
 	if (EarTimer < 0.f)
 	{
-		EarTimer = Random.FRandRange(0.5f, 5.f);
+		EarTimer = Random.FRandRange(0.3f, 1.6f);
 		(Random.FRand() < 0.5f ? EarL : EarR).V -= Random.FRandRange(300.f, 700.f);
 	}
 	// Ears are floppy: they trail behind head turns, bob with every step and fly about in a shake.
 	const float Bob = Stride * 7.f * FMath::Sin(2.f * Beat + 0.8f) - Forward * 0.03f;
-	Pose.LeftEar = FMath::Clamp(EarL.Step(12.f * Wetting + Bob, 3.4f, 0.22f, DeltaTime), -55.f, 45.f);
-	Pose.RightEar = FMath::Clamp(EarR.Step(12.f * Wetting + Bob, 3.7f, 0.22f, DeltaTime), -55.f, 45.f);
+	Pose.LeftEar = FMath::Clamp(EarL.Step(12.f * HeadWet + Bob, 3.4f, 0.22f, DeltaTime), -55.f, 45.f);
+	Pose.RightEar = FMath::Clamp(EarR.Step(12.f * HeadWet + Bob, 3.7f, 0.22f, DeltaTime), -55.f, 45.f);
 	const float Trail = FMath::Clamp(-HeadYawS.V * 0.05f - Side * 0.03f, -30.f, 30.f);
 	Pose.LeftEarSide = FMath::Clamp(EarSideL.Step(Trail + Tremble * 32.f, 3.1f, 0.2f, DeltaTime), -50.f, 50.f);
 	Pose.RightEarSide = FMath::Clamp(EarSideR.Step(Trail + Tremble * 32.f, 3.3f, 0.2f, DeltaTime), -50.f, 50.f);
-	Pose.Tail = TailS.Step(9.f * FMath::Sin(Clock * (3.f + 5.f * Wetting) + Random.GetInitialSeed() % 7) - Side * 0.05f, 2.4f, 0.25f, DeltaTime);
-	Pose.TailLift = TailLiftS.Step(Stride * 6.f * FMath::Sin(2.f * Beat) - 10.f * Wetting, 2.2f, 0.25f, DeltaTime);
+	// The tail swings in short bouts of its own, wet or dry.
+	TailRest -= DeltaTime;
+	TailTime += DeltaTime;
+	if (TailRest < 0.f)
+	{
+		TailRest = Random.FRandRange(4.f, 26.f);
+		TailTime = 0.f;
+		TailLength = Random.FRand() < 0.8f ? Random.FRandRange(0.5f, 2.5f) : Random.FRandRange(4.f, 6.f);
+	}
+	const float Swing = TailTime < TailLength ? 34.f * FMath::Sin(TailTime * 2.f * UE_PI / 0.36f) : 5.f * FMath::Sin(Clock * 1.3f + Random.GetInitialSeed() % 7);
+	Pose.Tail = TailS.Step(Swing - Side * 0.05f, 4.5f, 0.6f, DeltaTime);
+	Pose.TailLift = TailLiftS.Step(Stride * 6.f * FMath::Sin(2.f * Beat), 2.2f, 0.4f, DeltaTime);
 
-	// Belly, jowls and hams wobble. The skin dents under the jet and ripples around it.
+	// Belly, jowls and hams sway heavily. The skin dents under the jet and is flat again a tenth of a second later.
 	const float Breath = 0.35f * FMath::Sin(Clock * 2.f + Random.GetInitialSeed() % 11);
-	FleshZ.Step(Stride * 0.9f * FMath::Sin(2.f * Beat) + Breath, 3.6f, 0.14f, DeltaTime);
-	FleshX.Step(-Side * 0.004f + Tremble * 2.2f, 3.2f, 0.14f, DeltaTime);
-	Dent = FMath::FInterpTo(Dent, Wetting > 0.8f ? 1.f : 0.f, DeltaTime, 9.f);
+	FleshZ.Step(Stride * 0.9f * FMath::Sin(2.f * Beat) + Breath, 3.6f, 0.4f, DeltaTime);
+	FleshX.Step(-Side * 0.004f + Tremble * 0.4f, 3.2f, 0.4f, DeltaTime);
+	Dent = FMath::FInterpTo(Dent, SinceWater < 0.05f ? 1.f : 0.f, DeltaTime, SinceWater < 0.05f ? 40.f : 20.f);
 	if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0)))
 	{
 		const FVector Sideways = GetActorRightVector() * FMath::Clamp(FleshX.X, -3.f, 3.f) + FVector(0, 0, FMath::Clamp(FleshZ.X, -2.f, 2.f));
@@ -401,7 +402,7 @@ void APig::Tick(float DeltaTime)
 		Anim->Pose = Pose;
 	}
 
-	GruntTimer -= DeltaTime * (1.f + 4.f * Wetting);
+	GruntTimer -= DeltaTime * (1.f + 4.f * HeadWet);
 	if (GruntTimer < 0.f)
 	{
 		GruntTimer = Random.FRandRange(9.f, 40.f);
@@ -409,6 +410,67 @@ void APig::Tick(float DeltaTime)
 		{
 			UGameplayStatics::PlaySoundAtLocation(this, Grunt, GetActorLocation() + FVector(0, 0, 60), Random.FRandRange(0.5f, 1.f), Random.FRandRange(0.9f, 1.1f), 0.f,
 				LoadObject<USoundAttenuation>(nullptr, TEXT("/Game/Audio/SA_Pen"), nullptr, LOAD_NoWarn | LOAD_Quiet));
+		}
+	}
+}
+
+void APig::ReactToWater(const FVector& Source, bool bNeck)
+{
+	// Chances, sizes and times are measured from the footage.
+	const float Angle = FMath::FindDeltaAngleDegrees(Pose.HeadYaw, FMath::RadiansToDegrees(FMath::Atan2(Source.Y, Source.X)));
+	const bool bFront = FMath::Abs(Angle) < 50.f;
+	ReactRest = Random.FRandRange(2.f, 3.f);
+	if (Random.FRand() > (bNeck ? 0.4f : bFront ? 0.7f : 0.6f))
+	{
+		return;
+	}
+	const float Away = !bNeck && bFront ? 0.55f : 0.20f, Toward = !bNeck && bFront ? 0.15f : 0.25f;
+	const float Side = Angle >= 0.f ? 1.f : -1.f, Roll = Random.FRand();
+	ReactYaw = HeadYawS.X;
+	ReactPitch = HeadPitchS.X;
+	if (Roll < Away)
+	{
+		ReactYaw = -Side * Random.FRandRange(38.f, 55.f);
+		ReactPitch += Random.FRandRange(0.f, 14.f);
+	}
+	else if (Roll < Away + Toward)
+	{
+		ReactYaw = Side * Random.FRandRange(25.f, 45.f);
+	}
+	else
+	{
+		// A raised head ducks. A low one can only come up.
+		const bool bLift = bNeck || State == EPigClip::Sniff || Random.FRand() < 0.35f;
+		ReactPitch = bLift ? Random.FRandRange(24.f, 36.f) : -Random.FRandRange(20.f, 32.f);
+	}
+	ReactWait = Random.FRandRange(0.06f, 0.2f);
+	ReactHold = Random.FRandRange(0.4f, 0.65f);
+}
+
+/** Once the head has been washed for a while, the pig may shake it dry: about six half swings in 0.6 s. The feet stay put. */
+void APig::ShakeHead(float DeltaTime)
+{
+	ShakeRest -= DeltaTime;
+	ShakeTime += DeltaTime;
+	if (HeadSoak > 0.f && SinceHead > 0.4f)
+	{
+		if (ShakeRest < 0.f && Random.FRand() < (HeadSoak < 0.5f ? 0.05f : 0.25f))
+		{
+			ShakeRest = Random.FRandRange(6.f, 10.f);
+			ShakeTime = -Random.FRandRange(0.f, 0.3f);
+			ShakeLength = Random.RandRange(4, 9) / (2.f * 5.7f);
+			ShakeSize = Random.FRandRange(24.f, 44.f);
+		}
+		HeadSoak = 0.f;
+	}
+	Pose.HeadRoll = 0.f;
+	if (ShakeTime > 0.f && ShakeTime < ShakeLength)
+	{
+		const float Fade = FMath::Clamp((ShakeLength - ShakeTime) / 0.35f, 0.25f, 1.f);
+		Pose.HeadRoll = ShakeSize * FMath::Min(1.f, ShakeTime / 0.09f) * Fade * FMath::Sin(ShakeTime * 2.f * UE_PI * 5.7f);
+		if (AWashPlayer* Player = Cast<AWashPlayer>(UGameplayStatics::GetPlayerPawn(this, 0)))
+		{
+			Player->Water->Shed(Mesh->GetSocketLocation(TEXT("head")), FVector(18.f * Size), DeltaTime * 22.f);
 		}
 	}
 }
@@ -499,24 +561,20 @@ void APig::OnWater(const FHitResult& Hit, const FVector& Direction, float Amount
 	}
 	Flow.Land(B.Position, ToRest(Hit.BoneName, Direction, true), Dirt, Amount, Random);
 	SinceWater = 0.f;
-	Soaked += Amount;
-	Annoyance += Amount * 0.22f;
 	const FVector To = GetActorTransform().InverseTransformVectorNoScale(-Direction);
-	const bool bHead = Hit.BoneName == TEXT("head") || Hit.BoneName == TEXT("jaw");
-	// Turn away when hit in the face, glance back otherwise.
-	WaterYaw = (bHead ? -30.f : 22.f) * FMath::Sign(To.Y);
-	DentAt = DentAt.IsZero() || Dent < 0.05f ? B.Position : FMath::Lerp(DentAt, B.Position, 0.12f);
-	// The jet is about 12 newtons: nothing to the whole pig, plenty for a head, an ear or loose skin.
+	DentAt = DentAt.IsZero() || Dent < 0.05f ? B.Position : FMath::Lerp(DentAt, B.Position, 0.5f);
+	// The jet is about 12 newtons: nothing to the pig, plenty for an ear or the tail.
 	const FVector Kick = -To * Amount * Random.FRandRange(0.2f, 1.8f);
 	const FString Bone = Hit.BoneName.ToString();
-	RollS.V += Kick.Y * 26.f;
-	SwayS.V += Kick.Y * 60.f;
-	FleshX.V += Kick.Y * 55.f;
-	FleshZ.V += Kick.Z * 40.f;
-	if (bHead || Bone.StartsWith(TEXT("neck")))
+	const bool bNeck = Bone.StartsWith(TEXT("neck")), bHead = Bone == TEXT("head") || Bone == TEXT("jaw") || Bone.StartsWith(TEXT("ear"));
+	if (bHead || bNeck)
 	{
-		HeadYawS.V += Kick.Y * 320.f;
-		HeadPitchS.V -= Kick.Z * 220.f;
+		if (SinceHead > 0.3f && ReactRest < 0.f)
+		{
+			ReactToWater(To, bNeck);
+		}
+		SinceHead = 0.f;
+		HeadSoak += Amount;
 	}
 	if (bHead || Bone.StartsWith(TEXT("ear")))
 	{

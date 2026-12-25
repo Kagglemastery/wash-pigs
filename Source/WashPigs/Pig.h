@@ -76,6 +76,9 @@ private:
 	void Enter(EPigClip Next, float Seconds);
 	void PickNext();
 	bool Move(float DeltaTime);
+	/** Water has just reached the head or neck. Decides whether the pig moves its head, and how. */
+	void ReactToWater(const FVector& Source, bool bNeck);
+	void ShakeHead(float DeltaTime);
 	FVector ToRest(FName Bone, const FVector& World, bool bVector = false) const;
 
 	FSkinFlow Flow;
@@ -88,18 +91,20 @@ private:
 	float Speed = 0.f;
 	float TurnRate = 0.f;
 	float Blocked = 0.f;
-	float Soaked = 0.f;
 	float SinceWater = 100.f;
-	float Annoyance = 0.f;
+	float SinceHead = 100.f;	// seconds since water last touched the head or neck
+	float HeadSoak = 0.f;		// seconds of full jet on the head in this wash
 	float LookYaw = 0.f, LookPitch = 0.f, LookLeft = 0.f;
-	float WaterYaw = 0.f;
+	float ReactYaw = 0.f, ReactPitch = 0.f, ReactWait = 0.f, ReactHold = 0.f, ReactRest = 0.f;
+	float ShakeTime = 0.f, ShakeLength = 0.f, ShakeSize = 0.f, ShakeRest = 0.f;
+	float TailTime = 0.f, TailLength = 0.f, TailRest = 5.f;
 
 	/** Pushes the pig off its spot, cm/s. Heavy bodies give way slowly. */
 	void Shove(const FVector2D& Impulse) { Push += Impulse; }
 	void Contact(float DeltaTime);
 
 	// The body as masses on springs. Muscles set where they pull to; water, steps, turns and other pigs push them around.
-	FPigSpring HeadYawS, HeadPitchS, SpineS, RollS, SwayS, HunchS, EarL, EarR, EarSideL, EarSideR, TailS, TailLiftS, FleshX, FleshZ;
+	FPigSpring HeadYawS, HeadPitchS, SpineS, RollS, SwayS, EarL, EarR, EarSideL, EarSideR, TailS, TailLiftS, FleshX, FleshZ;
 	FVector2D Push = FVector2D::ZeroVector;
 	FVector2D LastVelocity = FVector2D::ZeroVector;
 	FVector LastPlace = FVector::ZeroVector;
