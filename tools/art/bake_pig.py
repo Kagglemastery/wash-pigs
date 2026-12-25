@@ -25,7 +25,7 @@ SCULPT = [str(HERE / "pig_head.py"), str(HERE / "pig_body.py")]
 # Facial landmarks in source units (as in pig_shape and the sculpt modules), +x side. Update when the head changes.
 EYE = (0.0613, -0.8363, 0.6013)   # centre of the eyeball
 EYE_R = 0.0092                    # visible eyeball radius
-LID_R = (0.0125, 0.035)           # pink lid rim: full inside, gone outside
+LID_R = (0.0125, 0.028)           # pink lid rim: full inside, gone outside
 NOSTRIL = (0.0169, -1.0300, 0.4850)
 NOSTRIL_R = (0.0056, 0.0100)
 SNOUT_Y = (-0.955, -1.005)        # bare rosy disc starts, is complete
@@ -409,27 +409,27 @@ def skin_colour(g, f):
     up = g.step(g.add(g.z, g.mul(g.add(g.noise(6, 4), -0.5), 0.22)), 0.40, 0.66)
     c = g.mix(up, (0.655, 0.368, 0.288), (0.675, 0.442, 0.345))  # rosier flank, creamier back
     # Blood under the skin: broad soft drifts, then finer marbling, never sharp.
-    c = g.mix(g.mul(g.step(g.noise(3.4, 5, 0.55, 0.6), 0.46, 0.66), 0.62), c, (0.620, 0.295, 0.255))
-    c = g.mix(g.mul(g.step(g.noise(9, 5, 0.6, 0.7), 0.50, 0.72), 0.32), c, (0.690, 0.490, 0.385))
+    c = g.mix(g.mul(g.step(g.noise(3.4, 5, 0.55, 0.6), 0.46, 0.66), 0.26), c, (0.630, 0.315, 0.270))
+    c = g.mix(g.mul(g.step(g.noise(9, 5, 0.6, 0.7), 0.50, 0.72), 0.12), c, (0.690, 0.470, 0.385))
     marble = g.m("ABSOLUTE", g.add(g.noise(30, 4, 0.6, 1.2), -0.5))
     c = g.mix(g.mul(g.step(marble, 0.08, 0.0), g.step(g.noise(7, 3), 0.42, 0.62), 0.20), c, (0.570, 0.255, 0.225))
     c = g.mix(g.mul(g.step(g.noise(85, 4, 0.6), 0.48, 0.70), 0.14), c, (0.560, 0.270, 0.215))
     c = g.mix(g.mul(g.m("MAXIMUM", f["belly"], g.mul(f["bend"], 0.75)), 0.45), c, (0.620, 0.290, 0.245))
     # Lower legs and face: rosy, then ochre from the wallow, held in drifts.
     stain = g.mul(g.step(g.noise(11, 5, 0.6, 0.5), 0.30, 0.66), f["face"], g.m("SUBTRACT", 1.0, g.mul(f["ear"], 0.9)), g.step(g.y, -0.76, -0.70, 0.3, 1.0))
-    c = g.mix(g.mul(stain, 0.62), c, (0.600, 0.330, 0.165))
+    c = g.mix(g.mul(stain, 0.34), c, (0.560, 0.320, 0.180))
     shin = g.mul(g.step(g.z, 0.27, 0.07), g.step(g.noise(15, 5, 0.6), 0.18, 0.56))
-    c = g.mix(g.mul(shin, 0.85), c, (0.400, 0.190, 0.098))
-    c = g.mix(g.mul(g.step(g.noise(5.5, 5, 0.6, 0.4), 0.60, 0.74), 0.22), c, (0.560, 0.360, 0.215))
+    c = g.mix(g.mul(shin, g.step(g.noise(46, 4, 0.65), 0.40, 0.62, 0.12, 0.70)), c, (0.400, 0.200, 0.120))
+    c = g.mix(g.mul(g.step(g.noise(5.5, 5, 0.6, 0.4), 0.60, 0.74), 0.10), c, (0.560, 0.360, 0.215))
     # Sunburnt, rubbed skin behind and under the ears.
     rub = g.mul(g.ball(metres(EAR_RUB), 0.030, 0.110), g.step(g.noise(12, 4, 0.6), 0.30, 0.62))
     c = g.mix(g.mul(rub, 0.50), c, (0.610, 0.225, 0.215))
     # Ears: cooler lilac pink, blood showing at the thin rim.
     c = g.mix(g.mul(g.step(f["ear"], 0.05, 0.55), 0.85), c, g.mix(g.noise(22, 4), (0.640, 0.330, 0.320), (0.660, 0.400, 0.385)))
     c = g.mix(g.mul(f["thin"], 0.55), c, (0.660, 0.235, 0.205))
-    c = g.mix(g.mul(f["vein"], 0.42), c, (0.430, 0.160, 0.200))
+    c = g.mix(g.mul(f["vein"], 0.68), c, (0.430, 0.150, 0.185))
     c = g.mix(g.mul(f["snout"], 0.80), c, g.mix(g.step(g.noise(48, 4), 0.35, 0.65), (0.600, 0.250, 0.225), (0.660, 0.345, 0.305)))
-    c = g.mix(g.mul(f["lid"], 0.70), c, (0.530, 0.195, 0.165))
+    c = g.mix(g.mul(f["lid"], 0.55), c, (0.380, 0.205, 0.160))
     # Creases hold colour, ridges are stretched pale.
     c = g.mix(g.mul(f["cavity"], 0.36), c, (0.400, 0.150, 0.115))
     c = g.mix(g.mul(f["ridge"], 0.22), c, (0.740, 0.530, 0.430))
@@ -443,11 +443,11 @@ def skin_colour(g, f):
     c = g.mix(g.mul(f["fresh"], 0.78), c, (0.460, 0.120, 0.095))
     c = g.mix(g.mul(f["healed"], 0.60), c, (0.760, 0.560, 0.470))
     c = g.mix(g.mul(f["scab"], 0.72), c, g.mix(g.noise(300, 2), (0.200, 0.065, 0.045), (0.330, 0.130, 0.085)))
-    c = g.mix(f["hoof"], c, g.mix(g.noise((60, 60, 14), 4), (0.090, 0.060, 0.040), (0.300, 0.195, 0.115)))
-    c = g.mix(g.mul(f["hoof"], g.step(g.noise(40, 5, 0.65), 0.42, 0.62), 0.7), c, (0.075, 0.045, 0.026))
+    c = g.mix(f["hoof"], c, g.mix(g.noise((60, 60, 14), 4), (0.200, 0.140, 0.095), (0.520, 0.400, 0.290)))
+    c = g.mix(g.mul(f["hoof"], g.step(g.noise(40, 5, 0.65), 0.42, 0.62), 0.45), c, (0.100, 0.062, 0.038))
     c = g.mix(f["nostril"], c, (0.110, 0.028, 0.022))
     iris = g.ball(metres(EYE), EYE_R * P.SCALE * 0.44, EYE_R * P.SCALE * 0.55)
-    return g.mix(f["eye"], c, g.mix(iris, (0.085, 0.040, 0.020), (0.004, 0.003, 0.003)))
+    return g.mix(f["eye"], c, g.mix(iris, (0.030, 0.016, 0.010), (0.003, 0.003, 0.003)))
 
 
 def height(g, f):

@@ -1,0 +1,9 @@
+[
+  {"name": "mud_flank", "eye": [215, -90, 165], "look": [170, -215, 55], "spray": false, "settle": 0.8, "seconds": 0.2, "hold": true},
+  {"name": "mud_herd", "eye": [330, -300, 175], "look": [300, -420, 50], "spray": false, "settle": 0.4, "seconds": 0.2, "hold": true},
+  {"name": "clean_flank", "eye": [215, -90, 165], "look": [170, -215, 55], "spray": false, "wash": 3.0, "settle": 1.5, "seconds": 0.2, "hold": true},
+  {"name": "clean_herd", "eye": [330, -300, 175], "look": [300, -420, 50], "spray": false, "wash": 3.0, "settle": 0.4, "seconds": 0.2, "hold": true},
+  {"name": "clean_herd2", "eye": [280, -420, 175], "look": [330, -640, 50], "spray": false, "wash": 3.0, "settle": 0.4, "seconds": 0.2, "hold": true},
+  {"name": "clean_wide", "eye": [280, -20, 205], "look": [330, -330, 85], "spray": false, "wash": 3.0, "settle": 0.4, "seconds": 0.2, "hold": true},
+  {"name": "clean_near", "eye": [200, -150, 120], "look": [170, -225, 60], "spray": false, "wash": 3.0, "settle": 0.4, "seconds": 0.2, "hold": true}
+]

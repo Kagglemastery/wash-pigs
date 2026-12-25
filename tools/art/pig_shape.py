@@ -116,8 +116,8 @@ def reshape(ob):
     p[:, 0] *= 1 + trunk * (0.07 + 0.11 * barrel)
     p[:, 2] -= 0.022 * barrel * smooth(0.55 - z, 0, 0.2) * smooth(z, 0.27, 0.31) * smooth(0.20 - x, 0, 0.12)
     jowl = np.exp(-((y + 0.72) / 0.09) ** 2) * smooth(0.55 - z, 0, 0.14)
-    p[:, 0] *= 1 + 0.16 * jowl
-    p[:, 2] -= 0.018 * jowl
+    p[:, 0] *= 1 + 0.10 * jowl
+    p[:, 2] -= 0.008 * jowl
     # Lop ears: larger, and folded forward and out over the eyes, more towards the tip.
     w = ear_weight(p, e)
     q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1) - EAR_BASE
