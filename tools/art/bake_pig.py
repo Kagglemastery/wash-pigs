@@ -704,7 +704,7 @@ def main():
 
     # Wet: films pool in drifts and between tufts, hair tips and stretched ridges are drier.
     film = g.step(g.noise(8, 5, 0.6, 0.5), 0.34, 0.66)
-    rough = g.add(0.62, g.mul(film, -0.17), g.mul(g.add(g.noise(55, 4, 0.6), -0.5), 0.26), g.mul(f["hair"], f["show"], 0.14), g.mul(f["clump"], -0.06), g.mul(f["ear"], 0.03),
+    rough = g.add(0.62, g.mul(film, -0.07), g.mul(g.add(g.noise(55, 4, 0.6), -0.5), 0.26), g.mul(f["hair"], f["show"], 0.14), g.mul(f["clump"], -0.06), g.mul(f["ear"], 0.03),
                   g.mul(f["cavity"], -0.10), g.mul(f["scab"], 0.18), g.mul(f["snout"], -0.17), g.mul(f["lid"], -0.10), g.mul(f["eye"], -0.45), g.mul(f["hoof"], 0.06))
     ao = g.mul(g.step(f["ao"], 0.10, 0.90, 0.60, 1.0), g.m("SUBTRACT", 1.0, g.mul(f["cavity"], 0.22)))
     g.put(g.node("ShaderNodeCombineColor", ao, rough, 0.0).outputs[0], emit.inputs[0])

@@ -140,9 +140,9 @@ def trunk(p, e):
     for c, r, m in (
         ((0.165, -0.350, 0.655), (0.080, 0.075, 0.120), (0.014, 0.000, 0.003)),   # shoulder blade
         ((0.225, -0.335, 0.480), (0.080, 0.070, 0.095), (0.015, 0.004, 0.000)),   # upper arm
-        ((0.210, -0.215, 0.560), (0.090, 0.034, 0.170), (-0.010, 0.000, 0.000)),  # hollow behind the shoulder
+        ((0.210, -0.215, 0.560), (0.090, 0.040, 0.170), (-0.006, 0.000, 0.000)),  # hollow behind the shoulder
         ((0.225, -0.040, 0.560), (0.090, 0.130, 0.160), (0.008, 0.000, 0.000)),   # ribs
-        ((0.205, 0.225, 0.490), (0.080, 0.050, 0.120), (-0.010, 0.000, 0.000)),   # flank hollow
+        ((0.205, 0.225, 0.490), (0.080, 0.070, 0.120), (-0.003, 0.000, 0.000)),   # flank hollow
         ((0.150, 0.265, 0.775), (0.040, 0.050, 0.040), (0.005, 0.000, 0.003)),    # hip point
         ((0.215, 0.345, 0.430), (0.060, 0.045, 0.085), (0.009, -0.006, 0.000)),   # stifle
     ):
@@ -437,7 +437,7 @@ def detail(p, n):
     r = np.zeros(len(q))
     for s in (1, -1):
         i = np.nonzero(x * s > 0)[0]
-        r[i] = _side(q[i], m[i], s)
+        r[i] = 2.3 * _side(q[i], m[i], s)  # shallower folds vanish at hosing distance
     tail = (y > 0.640) & (z > 0.735)
     skin = ss(z, 0.050, 0.075)
     trunk = ss(z, 0.27, 0.36)
@@ -451,7 +451,7 @@ def detail(p, n):
     loose = 0.28 + 0.55 * (1 - ss(z, 0.62, 0.80))
     loose = loose + 0.45 * np.exp(-((y - 0.24) / 0.09) ** 2 - ((z - 0.47) / 0.14) ** 2) + 0.45 * np.exp(-((y + 0.20) / 0.08) ** 2 - ((z - 0.45) / 0.14) ** 2)
     patch = np.clip(0.55 + 0.75 * fbm(q / 0.16, 25), 0.12, 1.2)
-    r += 0.00110 * trunk * loose * patch * ridge
+    r += 0.00150 * trunk * loose * patch * ridge
     # Fat and muscle under the skin are never quite even.
     r += trunk * (0.0016 * fbm(q / 0.085, 30) + 0.0007 * fbm(q / 0.030, 32))
     # Crease under the tail root and faint puckers beside it.

@@ -200,7 +200,7 @@ float3 mud = lerp(MudUmber.rgb * lerp(0.70, 0.55, damp), film, STEP(pelt.g, 0.0,
 float3 skin = bc * lerp(float3(1.0, 1.0, 1.0), Tint > 0 ? float3(1.03, 1.02, 0.86) : float3(1.0, 0.94, 1.02), abs(Tint)) * SkinTone.rgb;
 // Clean pigs still carry brown on the legs and belly, old scratches and yellowish patches.
 float low = RAMP(p.z, 2, 46, 0.85, 0.0);
-float old = STEP(Texture2DSample(Noise, NoiseSampler, q * 0.016 + Seed * 0.37).g, 0.40, 0.90) * lerp(0.25, 0.85, grain) * saturate(1.3 - w.r * 0.2);
+float old = STEP(Texture2DSample(Noise, NoiseSampler, q * 0.016 + Seed * 0.37).g, 0.40, 0.90) * lerp(0.15, 0.55, grain) * saturate(1.3 - w.r * 0.2);
 float nick = STEP(Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.16, q.y * 0.035) + Seed * 0.11).b, 0.88, 0.97) * 0.25;
 // Brown water: a thin film with thicker threads, gone from where the jet itself has just been.
 float thread = Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.21, q.y * 0.020) + Seed * 0.23).b;
@@ -219,6 +219,9 @@ float3 stained = lerp(skin, lerp(skin, float3(0.235, 0.130, 0.066), 0.78), stain
 stained = lerp(stained, MudOchre.rgb * float3(0.56, 0.42, 0.29), silt * 0.85);
 stained = lerp(stained, stained * 0.40 + film * 0.50, saturate(thin) * 0.86);
 float3 c = lerp(stained, mud, cover * 0.94);
+// Ears are never spotless: grime sits on them in patches and dulls the pink.
+float ears = STEP(abs(p.x), 8.0, 11.0) * STEP(p.y, 52, 58) * STEP(p.z, 44, 49);
+c = lerp(c, c * float3(0.66, 0.55, 0.47), ears * (0.18 + 0.62 * STEP(spots * 0.45 + dots * 0.55, 0.45, 0.72)) * (1 - 0.6 * cover));
 // Mud keeps its dark underside. Bare skin is left to the light: darkened like that, clean legs read as brown boots.
 c *= lerp(lerp(0.80, 1.0, STEP(p.z, 4, 40)) * lerp(0.62, 1.0, STEP(VN.z, -0.95, 0.50)), lerp(0.45, 1.0, STEP(p.z, 2, 56)) * lerp(0.24, 1.0, STEP(VN.z, -0.95, 0.50)), cover);
 c = lerp(c, float3(0.12, 0.05, 0.035), 1 - orm.r);
