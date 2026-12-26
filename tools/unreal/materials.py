@@ -160,8 +160,8 @@ float high = saturate(p.z / 60);
 float worn = StartWash + (region - 0.5) * Patchiness * lerp(0.9, 3.2, saturate(StartWash * 4)) + (spots - 0.5) * Patchiness * 0.5 + (high - 0.55) * 0.5 * Patchiness - 0.15 - 0.30 * StartWash * STEP(p.z, 34, 16) + 1.05 * pow(1 - pelt.a, 1.3);
 // Pigs keep their eyes, the snout disc and the rims of the nostrils bare: these read as a face even on a caked pig.
 float3 side = float3(abs(p.x), p.y, p.z);
-float eyeat = 1 - STEP(length(side - float3(5.1, 66.9, 48.1)) + (grain - 0.5) * 1.6, 1.0, 2.6);
-float snout = STEP(p.y - 0.45 * p.z + (grain - 0.5) * 3.0, 62.0, 65.5) * STEP(p.z, 26, 31);
+float eyeat = 1 - STEP(length(side - float3(4.35, 66.9, 48.1)) + (grain - 0.5) * 1.6, 1.0, 2.6);
+float snout = STEP(p.y - 0.45 * p.z + (grain - 0.5) * 3.0, 66.4, 69.9) * STEP(p.z, 26, 31);
 float bare = max(eyeat, snout * 0.6);
 worn += 0.8 * bare;
 float coat = STEP(grain - worn, -0.04, 0.10);
@@ -199,8 +199,8 @@ float3 mud = lerp(MudUmber.rgb * lerp(0.70, 0.55, damp), film, STEP(pelt.g, 0.0,
 // Pigs differ: some are pinker, some yellower.
 float3 skin = bc * lerp(float3(1.0, 1.0, 1.0), Tint > 0 ? float3(1.03, 1.02, 0.86) : float3(1.0, 0.94, 1.02), abs(Tint)) * SkinTone.rgb;
 // Clean pigs still carry brown on the legs and belly, old scratches and yellowish patches.
-float low = RAMP(p.z, 2, 46, 0.85, 0.0);
-float old = STEP(Texture2DSample(Noise, NoiseSampler, q * 0.016 + Seed * 0.37).g, 0.40, 0.90) * lerp(0.15, 0.55, grain) * saturate(1.3 - w.r * 0.2);
+float low = RAMP(p.z, 2, 46, 0.30, 0.0);
+float old = STEP(Texture2DSample(Noise, NoiseSampler, q * 0.016 + Seed * 0.37).g, 0.40, 0.90) * lerp(0.05, 0.20, grain) * saturate(1.3 - w.r * 0.2);
 float nick = STEP(Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.16, q.y * 0.035) + Seed * 0.11).b, 0.88, 0.97) * 0.25;
 // Brown water: a thin film with thicker threads, gone from where the jet itself has just been.
 float thread = Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.21, q.y * 0.020) + Seed * 0.23).b;
@@ -213,17 +213,17 @@ skin *= lerp(float3(1.02, 1.04, 1.02), float3(0.99, 0.95, 0.95), STEP(flush, 0.3
 float pore = Texture2DSample(Noise, NoiseSampler, q * 0.11).b;
 // Wet hair lies combed over the skin in fine dark strokes, denser on the back than on the flank.
 float strokes = lerp(pelt.g, comb.g, 0.35);
-skin *= lerp(0.76, 1.08, pore) * lerp(lerp(0.90, 0.78, high), 1.06, STEP(strokes, 0.10, 0.75));
+skin *= lerp(0.92, 1.03, pore) * lerp(lerp(0.90, 0.78, high), 1.06, STEP(strokes, 0.10, 0.75));
 stain = saturate(stain + STEP(Texture2DSample(Noise, NoiseSampler, q * 0.036 + Seed * 0.77).b + (region - 0.5) * 0.12, 0.965, 1.01) * 0.75);
 float3 stained = lerp(skin, lerp(skin, float3(0.235, 0.130, 0.066), 0.78), stain);
 stained = lerp(stained, MudOchre.rgb * float3(0.56, 0.42, 0.29), silt * 0.85);
 stained = lerp(stained, stained * 0.40 + film * 0.50, saturate(thin) * 0.86);
 float3 c = lerp(stained, mud, cover * 0.94);
 // Washed shins keep a brown film, thickest at the foot, so they are not the same wax colour all the way down.
-c *= lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.66, 0.58), STEP(p.z, 24, 6) * STEP(spots * 0.4 + dots * 0.6, 0.30, 0.70) * (1 - cover) * (1 - strand));
+c *= lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.66, 0.58), 0.35 * STEP(p.z, 24, 6) * STEP(spots * 0.4 + dots * 0.6, 0.30, 0.70) * (1 - cover) * (1 - strand));
 // Ears are never spotless: grime sits on them in patches and dulls the pink.
 float ears = STEP(abs(p.x), 8.0, 11.0) * STEP(p.y, 52, 58) * STEP(p.z, 44, 49);
-c = lerp(c, c * float3(0.66, 0.55, 0.47), ears * (0.18 + 0.62 * STEP(spots * 0.45 + dots * 0.55, 0.45, 0.72)) * (1 - 0.6 * cover));
+c = lerp(c, c * float3(0.66, 0.55, 0.47), ears * 0.35 * (0.18 + 0.62 * STEP(spots * 0.45 + dots * 0.55, 0.45, 0.72)) * (1 - 0.6 * cover));
 // Mud keeps its dark underside. Bare skin is left to the light: darkened like that, clean legs read as brown boots.
 c *= lerp(lerp(0.80, 1.0, STEP(p.z, 4, 40)) * lerp(0.62, 1.0, STEP(VN.z, -0.95, 0.50)), lerp(0.45, 1.0, STEP(p.z, 2, 56)) * lerp(0.24, 1.0, STEP(VN.z, -0.95, 0.50)), cover);
 c = lerp(c, float3(0.12, 0.05, 0.035), 1 - orm.r);
@@ -245,7 +245,7 @@ Normal = normalize(float3(n, 1));
 // The eyeball is the one wet mirror on the pig.
 float rs = max(lerp(0.06, 0.29, STEP(orm.g, 0.20, 0.34)), 0.80 * orm.g * (1 - 0.55 * wet) * lerp(0.90, 1.15, hairs) * lerp(0.9, 1.1, spots));
 // The eye is a dark wet almond under a lash line. The nostrils are two dark holes.
-float3 ball = side - float3(4.9, 66.9, 48.1);
+float3 ball = side - float3(4.14, 66.9, 48.1);
 float iris = 1 - STEP(length(ball * float3(1.0, 0.75, 1.55)), 0.62, 0.95);
 float lash = (1 - STEP(length(ball * float3(0.8, 0.6, 1.0)), 0.75, 1.5)) * STEP(ball.z, 0.1, 0.7) * (1 - iris);
 // A shut eye is lid skin with a dark seam.
@@ -254,7 +254,7 @@ iris *= 1 - Blink;
 lash *= 1 - Blink;
 c = lerp(c, around * SkinTone.rgb * 0.85, shut * (1 - strand));
 c = lerp(c, c * float3(0.30, 0.24, 0.23), shut * (1 - STEP(abs(ball.z + 0.1 * ball.y * ball.y), 0.07, 0.22)) * (1 - strand));
-float hole = 1 - STEP(length((side - float3(1.35, 82.4, 38.8)) * float3(1.15, 0.7, 0.85)), 0.55, 1.0);
+float hole = 1 - STEP(length((side - float3(1.35, 86.8, 38.8)) * float3(1.15, 0.7, 0.85)), 0.55, 1.0);
 c = lerp(c, c * float3(0.40, 0.38, 0.38), lash * (1 - strand));
 c = lerp(c, float3(0.010, 0.008, 0.007), iris * (1 - strand));
 c = lerp(c, c * float3(0.30, 0.20, 0.19), hole * (1 - strand));

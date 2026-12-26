@@ -23,12 +23,12 @@ OUT = P.ROOT / "SourceArt" / "textures"
 SCULPT = [str(HERE / "pig_head.py"), str(HERE / "pig_body.py")]
 
 # Facial landmarks in source units (as in pig_shape and the sculpt modules), +x side. Update when the head changes.
-EYE = (0.0613, -0.8363, 0.6013)   # centre of the eyeball
+EYE = (0.0518, -0.8363, 0.6015)   # centre of the eyeball
 EYE_R = 0.0092                    # visible eyeball radius
 LID_R = (0.0125, 0.028)           # pink lid rim: full inside, gone outside
-NOSTRIL = (0.0169, -1.0300, 0.4850)
+NOSTRIL = (0.0169, -1.0850, 0.4850)
 NOSTRIL_R = (0.0056, 0.0100)
-SNOUT_Y = (-0.955, -1.005)        # bare rosy disc starts, is complete
+SNOUT_Y = (-0.998, -1.060)        # bare rosy disc starts, is complete
 FACE_Y = (-0.70, -0.82)           # yellow face staining starts, is complete
 EAR_RUB = (0.13125, -0.68125, 0.6250)  # flushed patch behind the ear base
 
@@ -341,7 +341,38 @@ def marks(skin, size, seed=21):
     return out
 
 
-def fields(g, tex, lines):
+def wounds(skin, size, seed=5):
+    """Colour only: grazes a few millimetres wide that survive at footage resolution. Red, brown crust, pale."""
+    rng = np.random.default_rng(seed)
+    rows = [[], [], []]
+    p, w = skin.p, skin.ear
+    trunk = np.where((p[:, 2] > 0.26) & (p[:, 1] > -0.56) & (w < 0.02))[0]
+    for k in range(34):
+        i = rng.choice(trunk)
+        d = rng.normal(size=3)
+        kind = rng.choice(3, p=(0.55, 0.2, 0.25))
+        n = int(rng.gamma(2.0, 6) + 5)
+        wide = rng.uniform(0.0020, 0.0052) * (0.7 if kind == 1 else 1.0)
+        for j in range(rng.choice((1, 1, 2, 3))):
+            q, e = p[i] + rng.normal(0, 0.007, 3), d + rng.normal(0, 0.10, 3)
+            amp = rng.uniform(0.45, 1.0)
+            for t in range(n):
+                (c,), (v,) = skin.snap(q[None])
+                nv = skin.fn[c]
+                e = e - nv * (e @ nv)
+                e = e / max(np.linalg.norm(e), 1e-9)
+                rows[kind].append((c, *v, *e, wide * (0.35 + 0.65 * np.sin(np.pi * (t + 0.5) / n)), amp * min(1, (t + 1) / 3, (n - t) / 4)))
+                q = v + e * 0.003
+                e = e + np.cross(nv, e) * rng.normal(0, 0.07)
+    out = []
+    for r in rows:
+        a = np.array(r)
+        k = len(a)
+        out.append(strokes(skin, size, a[:, 0].astype(int), a[:, 1:4], a[:, 4:7], np.full(k, 0.0026), a[:, 7], np.full(k, 0.3), np.zeros(k), a[:, 8], np.zeros(k))[0])
+    return out
+
+
+def fields(g, tex, lines, sores):
     f = {}
     ear = g.node("ShaderNodeVertexColor", layer_name="Ear").outputs[0]
     cavity = g.node("ShaderNodeVertexColor", layer_name="Cavity").outputs[0]
@@ -393,6 +424,16 @@ def fields(g, tex, lines):
     broken = g.step(g.noise(120, 3), 0.36, 0.56)
     f["vein"] = g.mul(drawn[0], g.step(g.noise(26, 2), 0.25, 0.60, 0.35, 1.0))
     f["fresh"], f["healed"] = g.mul(drawn[1], broken, f["hairy"]), g.mul(drawn[2], broken, f["hairy"])
+    f["graze"], f["crust"], f["scar"] = (g.mul(v, g.step(g.noise(150, 3), 0.30, 0.55), f["hairy"]) for v in
+                                         g.node("ShaderNodeSeparateColor", g.node("ShaderNodeTexImage", image=sores, interpolation="Cubic").outputs[0]).outputs)
+    # What the wash leaves behind. All torn by fine noise and combed by the coat, so the edges are sharp and uneven.
+    fine = g.add(g.mul(g.add(g.noise(70, 5, 0.7), -0.5), 0.34), g.mul(g.add(f["clump"], -0.3), 0.10))
+    leg_y = g.step(g.z, 0.34, 0.04, -0.17, 0.09)
+    f["boot"] = g.mul(g.step(g.add(g.noise((17, 17, 10), 5, 0.62, 0.6), leg_y, g.mul(fine, 0.8)), 0.50, 0.56), g.step(g.z, 0.36, 0.28))
+    f["splash"] = g.mul(g.m("MAXIMUM", dots(34, 0.10, 0.17, 0.30), dots(80, 0.12, 0.22, 0.26)), g.step(g.add(g.noise(7, 3), g.step(g.z, 0.50, 0.12, -0.12, 0.14)), 0.52, 0.60))
+    f["fleck"] = g.mul(g.m("MAXIMUM", dots(24, 0.045, 0.085, 0.16), g.mul(dots(55, 0.07, 0.14, 0.22), g.m("MAXIMUM", g.step(g.noise(4, 2), 0.52, 0.60), g.mul(g.step(f["ear"], 0.2, 0.5), g.step(g.noise(9, 2), 0.36, 0.46))))), g.step(g.z, 0.25, 0.32), g.m("SUBTRACT", 1.0, f["snout"]))
+    f["fold"] = g.mul(g.step(g.add(g.mul(f["cavity"], 0.18), g.mul(f["bend"], 0.55), g.mul(g.add(g.noise(9, 5, 0.65), -0.5), 1.5), g.mul(fine, 1.6)), 0.50, 0.62), f["hairy"])
+    f["soil"] = g.mul(g.step(g.add(g.noise(4.2, 5, 0.6, 0.8), g.mul(fine, 0.7)), 0.600, 0.632), f["hairy"], g.step(g.z, 0.30, 0.36))
     f["thin"] = g.mul(g.step(g.node("ShaderNodeSeparateColor", g.node("ShaderNodeVertexColor", layer_name="Rim").outputs[0]).outputs[0], 0.04, 0.30), g.step(ear, 0.05, 0.4))
     near = g.node("ShaderNodeAmbientOcclusion", samples=24)
     near.inputs["Distance"].default_value = 0.022
@@ -406,26 +447,30 @@ def tint(g, c, v):
 
 def skin_colour(g, f):
     """Clean wet skin under neutral light."""
-    up = g.step(g.add(g.z, g.mul(g.add(g.noise(6, 4), -0.5), 0.22)), 0.40, 0.66)
-    c = g.mix(up, (0.655, 0.368, 0.288), (0.675, 0.442, 0.345))  # rosier flank, creamier back
-    # Blood under the skin: broad soft drifts, then finer marbling, never sharp.
-    c = g.mix(g.mul(g.step(g.noise(3.4, 5, 0.55, 0.6), 0.46, 0.66), 0.26), c, (0.630, 0.315, 0.270))
-    c = g.mix(g.mul(g.step(g.noise(9, 5, 0.6, 0.7), 0.50, 0.72), 0.12), c, (0.690, 0.470, 0.385))
-    marble = g.m("ABSOLUTE", g.add(g.noise(30, 4, 0.6, 1.2), -0.5))
-    c = g.mix(g.mul(g.step(marble, 0.08, 0.0), g.step(g.noise(7, 3), 0.42, 0.62), 0.20), c, (0.570, 0.255, 0.225))
-    c = g.mix(g.mul(g.step(g.noise(85, 4, 0.6), 0.48, 0.70), 0.14), c, (0.560, 0.270, 0.215))
-    c = g.mix(g.mul(g.m("MAXIMUM", f["belly"], g.mul(f["bend"], 0.75)), 0.45), c, (0.620, 0.290, 0.245))
-    # Lower legs and face: rosy, then ochre from the wallow, held in drifts.
-    stain = g.mul(g.step(g.noise(11, 5, 0.6, 0.5), 0.30, 0.66), f["face"], g.m("SUBTRACT", 1.0, g.mul(f["ear"], 0.9)), g.step(g.y, -0.76, -0.70, 0.3, 1.0))
-    c = g.mix(g.mul(stain, 0.34), c, (0.560, 0.320, 0.180))
-    shin = g.mul(g.step(g.z, 0.27, 0.07), g.step(g.noise(15, 5, 0.6), 0.18, 0.56))
-    c = g.mix(g.mul(shin, g.step(g.noise(46, 4, 0.65), 0.40, 0.62, 0.12, 0.70)), c, (0.400, 0.200, 0.120))
-    c = g.mix(g.mul(g.step(g.noise(5.5, 5, 0.6, 0.4), 0.60, 0.74), 0.10), c, (0.560, 0.360, 0.215))
+    # Zones first: yellow-tan along the spine and nape, pink sides, mauve hams and shoulders, greyish patches.
+    up = g.step(g.add(g.z, g.mul(g.add(g.noise(2.7, 4, 0.55, 0.5), -0.5), 0.75), g.step(g.y, -0.30, -0.55, 0.0, 0.06)), 0.44, 0.62)
+    c = g.mix(up, (0.655, 0.258, 0.212), (0.690, 0.395, 0.215))
+    c = g.mix(g.mul(g.step(g.noise(2.9, 4, 0.55, 0.9), 0.49, 0.59), g.m("SUBTRACT", 1.0, g.mul(up, 0.55)), 0.80), c, (0.510, 0.170, 0.185))
+    c = g.mix(g.mul(g.step(g.noise((3.6, 2.8, 4.4), 5, 0.6, 0.7), 0.54, 0.60), 0.62), c, (0.420, 0.255, 0.185))
+    c = g.mix(g.mul(g.step(g.noise(5.2, 4, 0.55, 0.8), 0.55, 0.68), 0.35), c, (0.730, 0.440, 0.330))
+    # Marbling only here and there.
+    marble = g.m("ABSOLUTE", g.add(g.noise(24, 4, 0.6, 1.2), -0.5))
+    c = g.mix(g.mul(g.step(marble, 0.09, 0.0), g.step(g.noise(4, 3), 0.52, 0.64), 0.30), c, (0.570, 0.235, 0.215))
+    c = g.mix(g.mul(g.m("MAXIMUM", f["belly"], g.mul(f["bend"], 0.75)), 0.45), c, (0.620, 0.270, 0.235))
+    # Face: ochre from the wallow, held in drifts.
+    stain = g.mul(g.step(g.noise(9, 5, 0.6, 0.5), 0.34, 0.60, 0.25, 1.0), f["face"], g.m("SUBTRACT", 1.0, g.mul(f["ear"], 0.9)))
+    c = g.mix(g.mul(stain, 0.62), c, (0.560, 0.305, 0.130))
+    # Shins: rosy skin under blotches of brown with torn edges.
+    c = g.mix(g.mul(g.step(g.z, 0.30, 0.12), 0.45), c, (0.560, 0.255, 0.185))
+    c = g.mix(g.mul(f["boot"], g.step(g.noise(34, 4, 0.6), 0.36, 0.60, 0.50, 0.92)), c, (0.215, 0.105, 0.052))
+    # Leftover dirt: folds, elbows, and torn films on the trunk.
+    c = g.mix(g.mul(f["fold"], g.step(f["hair"], 0.7, 0.0, 0.35, 0.75)), c, (0.330, 0.165, 0.080))
+    c = g.mix(g.mul(f["soil"], g.step(f["hair"], 0.7, 0.0, 0.40, 0.78)), c, (0.320, 0.180, 0.088))
     # Sunburnt, rubbed skin behind and under the ears.
-    rub = g.mul(g.ball(metres(EAR_RUB), 0.030, 0.110), g.step(g.noise(12, 4, 0.6), 0.30, 0.62))
-    c = g.mix(g.mul(rub, 0.50), c, (0.610, 0.225, 0.215))
+    rub = g.mul(g.ball(metres(EAR_RUB), 0.045, 0.110), g.step(g.noise(14, 4, 0.6), 0.34, 0.50))
+    c = g.mix(g.mul(rub, 0.90), c, (0.640, 0.165, 0.175))
     # Ears: cooler lilac pink, blood showing at the thin rim.
-    c = g.mix(g.mul(g.step(f["ear"], 0.05, 0.55), 0.85), c, g.mix(g.noise(22, 4), (0.640, 0.330, 0.320), (0.660, 0.400, 0.385)))
+    c = g.mix(g.mul(g.step(f["ear"], 0.05, 0.55), 0.85), c, g.mix(g.noise(22, 4), (0.600, 0.240, 0.262), (0.670, 0.345, 0.340)))
     c = g.mix(g.mul(f["thin"], 0.55), c, (0.660, 0.235, 0.205))
     c = g.mix(g.mul(f["vein"], 0.68), c, (0.430, 0.150, 0.185))
     c = g.mix(g.mul(f["snout"], 0.80), c, g.mix(g.step(g.noise(48, 4), 0.35, 0.65), (0.600, 0.250, 0.225), (0.660, 0.345, 0.305)))
@@ -436,13 +481,18 @@ def skin_colour(g, f):
     # Coat: rosy wet skin in the partings, pale strands over it.
     gap = g.mul(g.step(f["clump"], 0.35, 0.0), g.step(f["hair"], 0.25, 0.0), f["show"])
     grime = g.step(g.add(g.noise(6.5, 5, 0.6, 0.4), g.mul(f["bend"], 0.12)), 0.44, 0.64)  # low flank and elbows hold a brown film
-    c = g.mix(g.mul(gap, g.add(0.22, g.mul(grime, 0.44)), g.m("SUBTRACT", 1.0, g.mul(g.m("MAXIMUM", f["face"], f["leg"]), 0.65))), c, (0.440, 0.200, 0.125))
+    c = g.mix(g.mul(gap, g.add(0.10, g.mul(grime, 0.48)), g.m("SUBTRACT", 1.0, g.mul(g.m("MAXIMUM", f["face"], f["leg"]), 0.65))), c, (0.440, 0.200, 0.125))
     hair = g.mix(f["shade"], (0.570, 0.370, 0.250), (0.860, 0.720, 0.580))
     c = g.mix(g.mul(g.step(f["hair"], 0.05, 0.75), f["show"], g.m("SUBTRACT", 0.50, g.mul(g.m("MAXIMUM", f["face"], f["leg"]), 0.16))), c, hair)
     c = g.mix(g.mul(f["follicle"], 0.42), c, (0.36, 0.150, 0.110))
     c = g.mix(g.mul(f["fresh"], 0.78), c, (0.460, 0.120, 0.095))
     c = g.mix(g.mul(f["healed"], 0.60), c, (0.760, 0.560, 0.470))
     c = g.mix(g.mul(f["scab"], 0.72), c, g.mix(g.noise(300, 2), (0.200, 0.065, 0.045), (0.330, 0.130, 0.085)))
+    c = g.mix(g.mul(f["scar"], 0.55), c, (0.800, 0.590, 0.500))
+    c = g.mix(g.mul(f["graze"], 0.90), c, (0.500, 0.075, 0.070))
+    c = g.mix(g.mul(f["crust"], 0.85), c, (0.210, 0.075, 0.050))
+    c = g.mix(g.mul(f["splash"], 0.80), c, (0.270, 0.150, 0.080))
+    c = g.mix(g.mul(f["fleck"], 0.85), c, (0.110, 0.055, 0.035))
     c = g.mix(f["hoof"], c, g.mix(g.noise((60, 60, 14), 4), (0.200, 0.140, 0.095), (0.520, 0.400, 0.290)))
     c = g.mix(g.mul(f["hoof"], g.step(g.noise(40, 5, 0.65), 0.42, 0.62), 0.45), c, (0.100, 0.062, 0.038))
     c = g.mix(f["nostril"], c, (0.110, 0.028, 0.022))
@@ -668,6 +718,7 @@ def main():
     skin = Skin(low, ear)
     tex = image("coat", coat(skin, o.size))
     lines = image("lines", marks(skin, o.size))
+    sores = image("sores", wounds(skin, o.size))
     clock("coat")
     gpu()
     only(ob)
@@ -678,7 +729,7 @@ def main():
     t = mat.node_tree
     t.nodes.clear()
     g = Graph(t)
-    f = fields(g, tex, lines)
+    f = fields(g, tex, lines, sores)
     out, emit = g.node("ShaderNodeOutputMaterial"), g.node("ShaderNodeEmission")
     t.links.new(emit.outputs[0], out.inputs[0])
 
@@ -705,7 +756,8 @@ def main():
     # Wet: films pool in drifts and between tufts, hair tips and stretched ridges are drier.
     film = g.step(g.noise(8, 5, 0.6, 0.5), 0.34, 0.66)
     rough = g.add(0.62, g.mul(film, -0.07), g.mul(g.add(g.noise(55, 4, 0.6), -0.5), 0.26), g.mul(f["hair"], f["show"], 0.14), g.mul(f["clump"], -0.06), g.mul(f["ear"], 0.03),
-                  g.mul(f["cavity"], -0.10), g.mul(f["scab"], 0.18), g.mul(f["snout"], -0.17), g.mul(f["lid"], -0.10), g.mul(f["eye"], -0.45), g.mul(f["hoof"], 0.06))
+                  g.mul(f["cavity"], -0.10), g.mul(f["scab"], 0.18), g.mul(f["snout"], -0.17), g.mul(f["lid"], -0.10), g.mul(f["eye"], -0.45), g.mul(f["hoof"], 0.06),
+                  g.mul(f["boot"], 0.12), g.mul(f["fold"], 0.08), g.mul(f["soil"], 0.14), g.mul(f["fleck"], 0.10), g.mul(f["graze"], -0.06), g.mul(f["crust"], 0.15))
     ao = g.mul(g.step(f["ao"], 0.10, 0.90, 0.60, 1.0), g.m("SUBTRACT", 1.0, g.mul(f["cavity"], 0.22)))
     g.put(g.node("ShaderNodeCombineColor", ao, rough, 0.0).outputs[0], emit.inputs[0])
     save("T_Pig_ORM", dilate(bake(ob, "orm", o.size, "EMIT", samples=8)[..., :3], mask))

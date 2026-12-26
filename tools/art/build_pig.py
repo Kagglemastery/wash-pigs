@@ -25,7 +25,7 @@ def make():
     return ob, rig, acts
 
 
-def eyes(ob, centre=(0.0485, -0.6665, 0.4785), radius=0.013, painted=(0.049, -0.669, 0.481)):
+def eyes(ob, centre=(0.0428, -0.6625, 0.4778), radius=0.0138, painted=(0.0415, -0.669, 0.481)):
     """Eyeballs behind the sculpted lids. They take their colour from the eye that bake_pig.py paints on the socket."""
     me = ob.data
     me.calc_loop_triangles()
