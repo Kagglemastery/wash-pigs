@@ -33,7 +33,7 @@ bool APig::bHold = false;
 /** How the jet takes mud off. Console variables, so that variants can be compared without a build. */
 namespace Tune
 {
-	float Radius = 9.5f, Rate = 300.f, Undercut = 1.f, Halo = 1.5f, Hard = 0.25f, Need = 0.20f, Grain = 1.6f, Clumps = 4.f, Drain = 0.93f, Baked = 2.5f;
+	float Radius = 13.f, Rate = 12.f, Undercut = 1.f, Halo = 1.5f, Rinse = 9.f, Hard = 0.25f, Need = 0.5f, Grain = 0.6f, Clumps = 0.3f, Drain = 0.93f, Baked = 0.3f, Torn = 0.6f, Done = 0.85f;
 	FAutoConsoleVariableRef CRadius(TEXT("wash.Radius"), Radius, TEXT("Half width of the scoured lane, cm"));
 	FAutoConsoleVariableRef CRate(TEXT("wash.Rate"), Rate, TEXT("Washing per second"));
 	FAutoConsoleVariableRef CUndercut(TEXT("wash.Undercut"), Undercut, TEXT("Extra rate next to clean skin"));
@@ -43,6 +43,9 @@ namespace Tune
 	FAutoConsoleVariableRef CGrain(TEXT("wash.Grain"), Grain, TEXT("Extra washing the bristle clumps need"));
 	FAutoConsoleVariableRef CClumps(TEXT("wash.Clumps"), Clumps, TEXT("Extra washing caked spots need"));
 	FAutoConsoleVariableRef CBaked(TEXT("wash.Baked"), Baked, TEXT("How much longer baked-on islands hold out"));
+	FAutoConsoleVariableRef CRinse(TEXT("wash.Rinse"), Rinse, TEXT("Washing per second by the splash where most of the skin is bare already, so no spots are left"));
+	FAutoConsoleVariableRef CTorn(TEXT("wash.Torn"), Torn, TEXT("How much longer some clumps hold than their neighbors: tears the edge of a lane"));
+	FAutoConsoleVariableRef CDone(TEXT("wash.Done"), Done, TEXT("Clean share at which the last mud lets go by itself"));
 	FAutoConsoleVariableRef CDrain(TEXT("wash.Drain"), Drain, TEXT("Share of brown water left after a tenth of a second"));
 }
 
@@ -78,7 +81,7 @@ void APig::BeginPlay()
 			Anim->Clips.Add(Load<UAnimSequence>(*FString::Printf(TEXT("/Game/Pig/A_Pig_%s"), Name)));
 		}
 	}
-	Paint->CleanAt = (Tune::Need + Tune::Grain) * 1.15f;
+	Paint->CleanAt = 0.8f * GetToughest();
 	Paint->Drain = Tune::Drain;
 	Paint->Hard = Tune::Hard;
 	Paint->Setup(FIntPoint(1024, 1024), Load<UMaterialInterface>(TEXT("/Game/Materials/M_PigBrush")));
@@ -94,6 +97,7 @@ void APig::BeginPlay()
 		M->SetScalarParameterValue(TEXT("GrainNeed"), Tune::Grain);
 		M->SetScalarParameterValue(TEXT("Clumps"), Tune::Clumps);
 		M->SetScalarParameterValue(TEXT("Baked"), Tune::Baked);
+		M->SetScalarParameterValue(TEXT("Torn"), Tune::Torn);
 		M->SetScalarParameterValue(TEXT("StartWash"), StartWash);
 		M->SetScalarParameterValue(TEXT("Patchiness"), Patchiness);
 		M->SetScalarParameterValue(TEXT("Seed"), Random.FRandRange(0.f, 100.f));
@@ -337,6 +341,7 @@ void APig::Tick(float DeltaTime)
 			LookLeft = Random.FRandRange(1.f, 2.f);
 		}
 	}
+	Finish(DeltaTime);
 	ShakeHead(DeltaTime);
 	const float Shaking = ShakeTime > 0.f && ShakeTime < ShakeLength ? FMath::Min(1.f, ShakeTime / 0.1f) : 0.f;
 	Contact(DeltaTime);
@@ -420,11 +425,42 @@ void APig::Tick(float DeltaTime)
 	if (GruntTimer < 0.f)
 	{
 		GruntTimer = Random.FRandRange(9.f, 40.f);
-		if (USoundBase* Grunt = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Audio/S_Grunt_%02d"), Random.RandRange(0, 5)), nullptr, LOAD_NoWarn | LOAD_Quiet))
-		{
-			UGameplayStatics::PlaySoundAtLocation(this, Grunt, GetActorLocation() + FVector(0, 0, 60), Random.FRandRange(0.5f, 1.f), Random.FRandRange(0.9f, 1.1f), 0.f,
-				LoadObject<USoundAttenuation>(nullptr, TEXT("/Game/Audio/SA_Pen"), nullptr, LOAD_NoWarn | LOAD_Quiet));
-		}
+		Grunt(Random.FRandRange(0.5f, 1.f), Random.FRandRange(0.9f, 1.1f));
+	}
+}
+
+void APig::Grunt(float Volume, float Pitch)
+{
+	if (USoundBase* Sound = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Audio/S_Grunt_%02d"), Random.RandRange(0, 5)), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation() + FVector(0, 0, 60), Volume, Pitch, 0.f,
+			LoadObject<USoundAttenuation>(nullptr, TEXT("/Game/Audio/SA_Pen"), nullptr, LOAD_NoWarn | LOAD_Quiet));
+	}
+}
+
+float APig::GetToughest() const
+{
+	return (Tune::Need + Tune::Grain + Tune::Clumps) * (1.f + Tune::Baked) * (1.f + Tune::Torn);
+}
+
+void APig::Finish(float DeltaTime)
+{
+	constexpr float Slide = 2.5f;	// seconds
+	const int32 Num = Paint->Samples.Num();
+	if (Rinsed >= Slide || !Num || Soak < 1.f || (Rinsed == 0.f && GetCleanShare() < Tune::Done))
+	{
+		return;
+	}
+	Rinsed += DeltaTime;
+	// A few spots each frame, all over the pig in turn. Enough in all for the thickest patch.
+	constexpr int32 Each = 40;
+	for (int32 i = 0; i < Each; ++i, RinseNext = (RinseNext + 1) % Num)
+	{
+		FWashBrush B;
+		B.Position = Paint->Samples[RinseNext];
+		B.Radius = 18.f;
+		B.Wash = 1.2f * GetToughest() * DeltaTime / Slide * Num / Each;
+		Paint->Paint(B);
 	}
 }
 
@@ -568,13 +604,14 @@ void APig::OnWater(const FHitResult& Hit, const FVector& Direction, float Amount
 	if (Tune::Halo > 0.f)
 	{
 		B.Radius *= 2.2f;
-		B.Wash = Tune::Halo * Amount;
+		B.Wash = (Tune::Halo + Tune::Rinse * FMath::Square(1.f - GetDirtAround(Hit))) * Amount;
 		B.Silt = 0.f;
 		Paint->Paint(B, true);
 		B.Radius /= 2.2f;
 	}
 	Flow.Land(B.Position, ToRest(Hit.BoneName, Direction, true), Dirt, Amount, Random);
 	SinceWater = 0.f;
+	Soak += Amount;
 	const FVector To = GetActorTransform().InverseTransformVectorNoScale(-Direction);
 	DentAt = DentAt.IsZero() || Dent < 0.05f ? B.Position : FMath::Lerp(DentAt, B.Position, 0.5f);
 	// The jet is about 12 newtons: nothing to the pig, plenty for an ear or the tail.

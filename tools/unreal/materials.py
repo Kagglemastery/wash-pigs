@@ -172,7 +172,7 @@ float need = Need + GrainNeed * grain * grain + Clumps * STEP(spots, 0.80, 0.92)
 // Here and there the coat is baked on: it holds out in islands along the bristles.
 need *= 1 + Baked * STEP(Texture2DSample(Noise, NoiseSampler, float2(q.x * 0.022, q.y * 0.034) + Seed * 0.29).r * 0.30 + grain * 0.70, 0.55, 0.85);
 // Neighboring clumps let go one after another, so the edge of a washed lane is torn along the hair.
-need *= 1 + 2.5 * STEP(spots * 0.5 + grain * 0.5, 0.45, 0.80);
+need *= 1 + Torn * STEP(spots * 0.5 + grain * 0.5, 0.45, 0.80);
 float gone = STEP(w.r, need * 0.85, need * 1.15);
 float cover = coat * (1 - gone);
 // Down in the gaps skin shows as pink specks, more of them where the coat is thin.
@@ -635,7 +635,7 @@ def main():
     noise, ripple = tex("T_Noise"), tex("T_Ripple_N")
     std = {"Rough": ("ROUGHNESS", 1), "Normal": ("NORMAL", 3)}
     build("M_Pig", PIG, dict(UV=UV0, VN=NORMAL, Hair=UV1, BC=tex("T_Pig_BC"), Mud=tex("T_Pig_Mud"), ORM=tex("T_Pig_ORM"), N=tex("T_Pig_N"), Pos=tex("T_Pig_Pos"), Wash=("texparam", "T_Black"),
-                             Coat=tex("T_Coat"), Pelt=tex("T_Pig_Coat"), PeltN=tex("T_Pig_CoatN"), Noise=noise, StartWash=0.0, Need=0.20, GrainNeed=2.9, Clumps=0.0, Baked=5.0, Patchiness=0.3, Seed=0.0, Tint=0.0, Wet=0.80, Detail=1.9, Blink=0.0, NormalStrength=2.6, Relief=2.1, Hollow=0.34, Depth=1.0, SkinScatter=0.42,
+                             Coat=tex("T_Coat"), Pelt=tex("T_Pig_Coat"), PeltN=tex("T_Pig_CoatN"), Noise=noise, StartWash=0.0, Need=0.20, GrainNeed=2.9, Clumps=0.0, Baked=5.0, Torn=2.5, Patchiness=0.3, Seed=0.0, Tint=0.0, Wet=0.80, Detail=1.9, Blink=0.0, NormalStrength=2.6, Relief=2.1, Hollow=0.34, Depth=1.0, SkinScatter=0.42,
                              MudOlive=(0.080, 0.0600, 0.0325, 1.0), MudGrey=(0.083, 0.067, 0.048, 1.0), MudOchre=(0.084, 0.052, 0.025, 1.0), MudUmber=(0.031, 0.020, 0.011, 1.0), SkinTone=(0.385, 0.358, 0.392, 1.0)),
           {**std, "Scatter": ("OPACITY", 1), "Spec": ("SPECULAR", 1), "AO": ("AMBIENT_OCCLUSION", 1)},
           profile=profile() if FILTER in "M_Pig" else None, shift=(PIG_SHIFT, dict(UV=UV0, Hair=UV1, Pos=tex("T_Pig_Pos"), VN=NORMAL, Flesh=(0.0, 0.0, 0.0, 0.0), DentAt=(0.0, 0.0, -1000.0, 0.0))), shading_model=S.MSM_SUBSURFACE_PROFILE, used_with_skeletal_mesh=True)

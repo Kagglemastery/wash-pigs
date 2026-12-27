@@ -429,6 +429,32 @@ def variant(p, k):
     return p
 
 
+def fatten(p, s=1.0):
+    """Fat where a finished market pig carries it: neck and jowl, back, belly, flanks and hams. Applied after finalize(),
+    in source units, so the baked skin still fits. Face, ears, lower legs and hooves stay as they are."""
+    q = p + s * 0.75 * (variant(p, 2) - p)
+    x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]
+    sx = np.tanh(q[:, 0] / 0.03)
+    trunk = window(y, -0.60, -0.42, 0.42, 0.62)
+    # A broad flat back and full sides.
+    dx = 0.020 * trunk * ss(z, 0.44, 0.62) * ss(x, 0.02, 0.14)
+    dz = 0.006 * trunk * ss(z, 0.70, 0.84) * ss(x, 0.03, 0.12)
+    # The underline runs level from the elbow to the ham instead of rising into a waist.
+    under = window(y, -0.30, -0.10, 0.22, 0.42) * window(z, 0.20, 0.29, 0.36, 0.60)
+    dz -= 0.030 * under * (0.55 + 0.45 * ss(y, 0.02, 0.24))
+    flank = np.exp(-((y - 0.27) / 0.12) ** 2 - ((z - 0.44) / 0.13) ** 2)
+    dx += 0.028 * flank * ss(x, 0.03, 0.12)
+    # Thick neck running into the shoulder, with a hanging throat.
+    neck = np.exp(-((y + 0.53) / 0.10) ** 2)
+    dx += 0.022 * neck * ss(z, 0.36, 0.50) * (1 - ss(z, 0.70, 0.86)) * ss(x, 0.02, 0.10)
+    dz -= 0.024 * neck * window(z, 0.26, 0.34, 0.42, 0.56) * (1 - ss(x, 0.09, 0.15))
+    # Round rump.
+    rump = np.exp(-((y - 0.56) / 0.13) ** 2 - ((z - 0.62) / 0.14) ** 2)
+    dx += 0.016 * rump * ss(x, 0.04, 0.13)
+    dy = 0.014 * rump * ss(x, 0.03, 0.09) * ss(y, 0.45, 0.58)
+    return q + s * np.stack([sx * dx, dy, dz], 1)
+
+
 # Fine skin
 
 def _hash(i, j, k, seed):

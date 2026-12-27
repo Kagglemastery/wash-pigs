@@ -8,6 +8,7 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
 #include "InputKeyEventArgs.h"
 #include "HAL/PlatformMisc.h"
 #include "Kismet/GameplayStatics.h"
@@ -151,6 +152,18 @@ void AWashPlayer::Drive(const FVector& Eye, const FVector& LookAt, const FVector
 	}
 }
 
+void AWashPlayer::SetCine(const FCine& Settings)
+{
+	Cine = Settings;
+	Hose->SetVisibility(!Cine.bOn);
+	Camera->SetFieldOfView(Cine.bOn ? Cine.Fov : 66.f);
+	FPostProcessSettings& Lens = Camera->PostProcessSettings;
+	Lens.bOverride_DepthOfFieldFstop = Lens.bOverride_DepthOfFieldFocalDistance = Lens.bOverride_DepthOfFieldSensorWidth = Cine.bOn;
+	Lens.DepthOfFieldFstop = Cine.Fstop;
+	Lens.DepthOfFieldSensorWidth = 36.f;
+	Lens.DepthOfFieldFocalDistance = FMath::Max(20.f, float(FVector::Dist(ScriptEye, Cine.Focus)));
+}
+
 void AWashPlayer::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -175,6 +188,11 @@ void AWashPlayer::Tick(float DeltaTime)
 	// Now and then the grip shifts: long calm stretches, then a small slip.
 	Shake.Pitch += 1.1f * FMath::Cube(Noise(1.9f, 101.f));
 	Shake.Yaw += 1.4f * FMath::Cube(Noise(1.7f, 107.f));
+	if (Cine.bOn)
+	{
+		View = Facing;
+		Shake = FRotator(Shake.Pitch, Shake.Yaw, Shake.Roll - 1.8f) * Cine.Shake;
+	}
 	const FQuat Look = FQuat(View) * FQuat(Shake);
 	FVector Eye = bScripted ? ScriptEye : Feet + FVector(0, 0, EyeHeight);
 	Eye += Look.RotateVector(FVector(1.2f * Noise(0.6f, 41.f), 1.8f * Noise(0.5f, 47.f), 1.5f * Noise(0.7f, 53.f)));
@@ -185,9 +203,14 @@ void AWashPlayer::Tick(float DeltaTime)
 	// The hose is in the other hand, low on the right, and follows the aim more loosely than the eyes.
 	HoseAim = FMath::RInterpTo(HoseAim, Aim, DeltaTime, 14.f);
 	const FQuat Hand = FQuat(FMath::Lerp(View, HoseAim, 0.35f));
-	const FVector Grip = Eye + Hand.RotateVector(FVector(62.f + 1.5f * Noise(1.1f, 61.f) - 2.f * Kick, 21.f + 2.f * Noise(0.9f, 67.f) + 13.f * Noise(0.27f, 83.f), -20.5f + 2.f * Noise(1.0f, 71.f) + 5.f * Noise(0.33f, 89.f) + 0.5f * Kick * Noise(17.f, 73.f)));
+	FVector Grip = Eye + Hand.RotateVector(FVector(62.f + 1.5f * Noise(1.1f, 61.f) - 2.f * Kick, 21.f + 2.f * Noise(0.9f, 67.f) + 13.f * Noise(0.27f, 83.f), -20.5f + 2.f * Noise(1.0f, 71.f) + 5.f * Noise(0.33f, 89.f) + 0.5f * Kick * Noise(17.f, 73.f)));
 	const float Range = FMath::Clamp(Eye.Z / FMath::Max(0.12f, FMath::Sin(FMath::DegreesToRadians(-HoseAim.Pitch))), 120.f, 900.f);
 	FVector To = Eye + HoseAim.Vector() * Range;
+	if (Cine.bOn)
+	{
+		Grip = Cine.Hose;
+		To = Cine.Aim;
+	}
 	const float Flight = FVector::Dist(To, Grip) / 1700.f;
 	To.Z += 490.f * Flight * Flight;
 	const FVector Direction = (To - Grip).GetSafeNormal();
@@ -321,6 +344,28 @@ void AWashGame::StartPlay()
 		O->TryGetBoolField(TEXT("spray"), S.bSpray);
 		O->TryGetBoolField(TEXT("hold"), S.bHold);
 		O->TryGetBoolField(TEXT("keys"), S.bKeys);
+		O->TryGetBoolField(TEXT("every"), S.bEvery);
+		O->TryGetBoolField(TEXT("linear"), S.bLinear);
+		O->TryGetNumberField(TEXT("step"), S.Step);
+		const TArray<TSharedPtr<FJsonValue>>* Spots;
+		if (O->TryGetArrayField(TEXT("targets"), Spots))
+		{
+			for (const TSharedPtr<FJsonValue>& Spot : *Spots)
+			{
+				const TArray<TSharedPtr<FJsonValue>>& XY = Spot->AsArray();
+				S.Targets.Add(FVector(XY[0]->AsNumber(), XY[1]->AsNumber(), 0.0));
+			}
+		}
+		O->TryGetNumberField(TEXT("slow"), S.Slow);
+		O->TryGetNumberField(TEXT("strokes"), S.Strokes);
+		S.Cine.bOn = O->HasField(TEXT("hose"));
+		S.Cine.Hose = Vec(TEXT("hose"), S.Eye);
+		S.HoseEnd = Vec(TEXT("hoseEnd"), S.Cine.Hose);
+		S.Cine.Focus = Vec(TEXT("focus"), S.Look);
+		S.FocusEnd = Vec(TEXT("focusEnd"), O->HasField(TEXT("focus")) ? S.Cine.Focus : S.LookEnd);
+		O->TryGetNumberField(TEXT("fov"), S.Cine.Fov);
+		O->TryGetNumberField(TEXT("fstop"), S.Cine.Fstop);
+		O->TryGetNumberField(TEXT("shake"), S.Cine.Shake);
 		Shots.Add(S);
 	}
 }
@@ -335,6 +380,39 @@ void AWashGame::Tick(float DeltaTime)
 }
 
 /** Each shot runs for its length. Its frames are taken at the end, 1/10 s apart. */
+/** Where the jet should land: back and forth along the near side of one pig, from its back down to its belly, then on to the next. */
+FVector AWashGame::WashOneByOne(const FShot& S, float Part, const FVector& From)
+{
+	if (bCut)
+	{
+		Washing.Reset();
+		for (const FVector& Spot : S.Targets)
+		{
+			APig* Best = nullptr;
+			for (TActorIterator<APig> It(GetWorld()); It; ++It)
+			{
+				if (!Best || FVector::DistSquared2D(It->GetActorLocation(), Spot) < FVector::DistSquared2D(Best->GetActorLocation(), Spot))
+				{
+					Best = *It;
+				}
+			}
+			Washing.Add(Best);
+		}
+	}
+	const auto Point = [&](int32 i, float V)
+	{
+		const APig* Pig = Washing[i].Get();
+		const FVector Side = Pig->GetActorRightVector() * FMath::Sign(FVector::DotProduct(Pig->GetActorRightVector(), From - Pig->GetActorLocation()));
+		const float Along = FMath::Sin(UE_PI * S.Strokes * V) * 41.f;
+		const float Up = FMath::Lerp(66.f, 33.f, V) + 2.5f * FMath::Sin(V * 31.f);
+		return Pig->GetActorLocation() * FVector(1, 1, 0) + (Pig->GetActorForwardVector() * Along + Side * 14.f) * 1.1f + FVector(0, 0, Up);
+	};
+	const float Turn = Part * Washing.Num();
+	const int32 i = FMath::Min(FMath::FloorToInt32(Turn), Washing.Num() - 1);
+	const float V = Turn - i, Move = i > 0 ? 0.1f : 0.f;
+	return V < Move ? FMath::Lerp(Point(i - 1, 1.f), Point(i, 0.f), FMath::SmoothStep(0.f, 1.f, V / Move)) : Point(i, (V - Move) / (1.f - Move));
+}
+
 void AWashGame::Film(float DeltaTime)
 {
 	AWashPlayer* Player = Cast<AWashPlayer>(UGameplayStatics::GetPlayerPawn(this, 0));
@@ -379,7 +457,13 @@ void AWashGame::Film(float DeltaTime)
 		}
 	}
 	const float Total = S.Settle + S.Seconds;
-	const float Alpha = FMath::SmoothStep(0.f, 1.f, FMath::Clamp((Time - S.Settle) / S.Seconds, 0.f, 1.f));
+	const float Part = FMath::Clamp((Time - S.Settle) / S.Seconds, 0.f, 1.f);
+	const float Alpha = S.bLinear ? Part : FMath::SmoothStep(0.f, 1.f, Part);
+	const float Swept = S.Strokes == 1.f ? Alpha : 0.5f - 0.5f * FMath::Cos(UE_PI * S.Strokes * Part);
+	if (S.bEvery)
+	{
+		GetWorldSettings()->SetTimeDilation(S.Slow);
+	}
 	if (S.bKeys)
 	{
 		// Hold W and the left mouse button and pull the mouse right, as a player would.
@@ -398,12 +482,41 @@ void AWashGame::Film(float DeltaTime)
 	}
 	else
 	{
-	Player->Drive(FMath::Lerp(S.Eye, S.EyeEnd, Alpha), FMath::Lerp(S.Look, S.LookEnd, Alpha), FMath::Lerp(S.Aim, S.AimEnd, Alpha), S.bSpray && Time > 0.f, bCut);
+	FVector Target = FMath::Lerp(S.Aim, S.AimEnd, Swept), LookAt = FMath::Lerp(S.Look, S.LookEnd, Alpha);
+	if (S.Targets.Num() > 0)
+	{
+		// The camera drifts after the jet, but slowly, as an arm would.
+		Target = WashOneByOne(S, Part, FMath::Lerp(S.Eye, S.EyeEnd, Alpha));
+		Following = bCut ? Target : FMath::VInterpTo(Following, Target, DeltaTime, 0.9f);
+		LookAt = FMath::Lerp(LookAt, Following, 0.4f);
+	}
+	Player->Drive(FMath::Lerp(S.Eye, S.EyeEnd, Alpha), LookAt, Target, S.bSpray && Time > 0.f, bCut);
+	AWashPlayer::FCine Cine = S.Cine;
+	Cine.Hose = FMath::Lerp(S.Cine.Hose, S.HoseEnd, Alpha);
+	Cine.Aim = Target;
+	Cine.Focus = FMath::Lerp(S.Cine.Focus, S.FocusEnd, Alpha);
+	Player->SetCine(Cine);
 	}
 	bCut = false;
-	if (Time > Total - (S.Frames - 1 - Taken) * 0.1f)
+	if (S.bEvery && Time > S.Settle && Time <= Total)
 	{
-		FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s/%s_%02d.png"), *Out, *S.Name, Taken), false, false);
+		if (ShotFrames % S.Step != 0)
+		{
+			return;
+		}
+		FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s/%s_%04d.png"), *Out, *S.Name, Taken++), false, false);
+		return;
+	}
+	if (S.bEvery ? Time > Total : Time > Total - (S.Frames - 1 - Taken) * 0.1f)
+	{
+		if (S.bEvery)
+		{
+			Taken = S.Frames;
+		}
+		else
+		{
+			FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s/%s_%02d.png"), *Out, *S.Name, Taken), false, false);
+		}
 		if (++Taken >= S.Frames)
 		{
 			float Clean = 0.f;

@@ -23,7 +23,7 @@ public:
 	void OnWater(const FHitResult& Hit, const FVector& Direction, float Amount);
 	/** Body circles for keeping distance. */
 	void GetCircles(TArray<FVector2D, TInlineAllocator<3>>& Out) const;
-	float GetCircleRadius() const { return 19.f * Size; }
+	float GetCircleRadius() const { return 22.f * Size; }
 	/** How dirty the spot is, for tinting the splash. */
 	float GetDirtAt(const FHitResult& Hit) const;
 	/** Mud within a hand's width, 0 to 1. The jet cleans the spot it hits at once, so its spray is colored by what lies around. */
@@ -80,6 +80,16 @@ private:
 	void ReactToWater(const FVector& Source, bool bNeck);
 	void ShakeHead(float DeltaTime);
 	FVector ToRest(FName Bone, const FVector& World, bool bVector = false) const;
+
+	/** Once the pig is nearly clean, the last leftovers rinse away by themselves. */
+	void Finish(float DeltaTime);
+	void Grunt(float Volume, float Pitch);
+	/** Washing that takes off even the toughest mud. */
+	float GetToughest() const;
+
+	float Soak = 0.f;	// seconds of full jet on this pig so far
+	float Rinsed = 0.f;
+	int32 RinseNext = 0;
 
 	FSkinFlow Flow;
 

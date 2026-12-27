@@ -151,10 +151,17 @@ def sculpt(ob):
     pig_head.thin(ob, e)
 
 
+def fatten(ob):
+    """After finalize() and the rig: put market weight on the average pig. The other shapes start from it."""
+    import pig_body
+    put(ob, pig_body.fatten(coords(ob) / SCALE, 1.4) * SCALE)
+
+
 def variant(ob, k):
     """After finalize(): turn the average pig into body shape k."""
     import pig_body
-    put(ob, pig_body.variant(coords(ob) / SCALE, k) * SCALE)
+    p = coords(ob) / SCALE
+    put(ob, (p + 0.5 * (pig_body.variant(p, k) - p)) * SCALE)  # half strength: the average pig is already fat
 
 
 def put(ob, p):

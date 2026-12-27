@@ -183,6 +183,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ob, rig, acts = make()
     print("BONES", len(rig.data.bones), "CLIPS", [(x.name, tuple(x.frame_range)) for x in acts])
+    P.fatten(ob)
     herd = shapes(ob)
     if o.save:
         bpy.ops.wm.save_as_mainfile(filepath=str(pathlib.Path(o.save).resolve()))

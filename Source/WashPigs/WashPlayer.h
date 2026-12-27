@@ -22,6 +22,15 @@ public:
 	/** Scripted control for captures. */
 	void Drive(const FVector& Eye, const FVector& LookAt, const FVector& AimAt, bool bSprayNow, bool bCut);
 
+	/** A film camera instead of a phone, for trailers: steady, with a lens, and with the hose held by someone out of the picture. */
+	struct FCine
+	{
+		bool bOn = false;
+		FVector Hose = FVector::ZeroVector, Aim = FVector::ZeroVector, Focus = FVector::ZeroVector;
+		float Fov = 40.f, Fstop = 2.8f, Shake = 0.25f;
+	};
+	void SetCine(const FCine& Settings);
+
 	/** Phone height above the floor, cm. */
 	UPROPERTY(EditAnywhere, Category = "Player")
 	float EyeHeight = 178.f;
@@ -80,6 +89,7 @@ private:
 	float Clock = 0.f;
 	bool bSpray = false;
 	bool bScripted = false;
+	FCine Cine;
 };
 
 /** Starts the game, and films it when run with -WashShots=<json> -WashOut=<folder>. */
@@ -105,8 +115,17 @@ private:
 		bool bSpray = true;
 		bool bKeys = false;	// play with simulated keys and mouse instead of driving the camera
 		bool bHold = false;	// pigs stay where they are
+		bool bEvery = false;	// save every frame, for video
+		bool bLinear = false;	// glide at an even speed instead of easing in and out
+		float Slow = 1.f;		// speed of time
+		float Strokes = 1.f;	// how often the jet travels from aim to aimEnd or back
+		AWashPlayer::FCine Cine;
+		FVector HoseEnd, FocusEnd;
+		TArray<FVector> Targets;	// wash the pigs nearest these spots one after the other, instead of aim to aimEnd
+		int32 Step = 1;			// with bEvery: save one frame in this many
 	};
 	void Film(float DeltaTime);
+	FVector WashOneByOne(const FShot& S, float Part, const FVector& From);
 
 	TArray<FShot> Shots;
 	FString Out;
@@ -116,4 +135,6 @@ private:
 	bool bCut = true;
 	double ShotTime = 0.0;
 	int32 ShotFrames = 0;
+	TArray<TWeakObjectPtr<class APig>> Washing;
+	FVector Following = FVector::ZeroVector;
 };
